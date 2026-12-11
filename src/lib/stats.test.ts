@@ -26,3 +26,10 @@ test("empate completo de goleiros preserva todos os líderes", () => {
   const tied = matches.map(match => ({...match,homeScore:0,awayScore:0}));
   assert.equal(goalkeeperLeaders(calculateGoalkeepers(players,teams,tied,entries).ranked).length,2);
 });
+test("pênaltis não viram gols de artilheiro nem gols sofridos do goleiro", () => {
+  const final: Match = { id: "f", homeTeamId: "A", awayTeamId: "B", homeScore: 2, awayScore: 2, homePenalties: 4, awayPenalties: 3, stage: "final", status: "encerrada" };
+  const goals = [{ matchId: "f", teamId: "A", playerId: "p", isOwnGoal: false }];
+  assert.equal(calculateScorers(players, teams, memberships, goals, [final])[0].goals, 1);
+  const entries = [{ matchId: "f", teamId: "A", playerId: "g" }, { matchId: "f", teamId: "B", playerId: "h" }];
+  assert.deepEqual(calculateGoalkeepers(players, teams, [final], entries, 1).ranked.map(row => [row.id, row.conceded]), [["g", 2], ["h", 2]]);
+});

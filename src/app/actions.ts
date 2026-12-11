@@ -212,9 +212,34 @@ export async function setGameStatus(data: FormData) {
     if (next === "em_andamento" && match.status !== "agendada") throw new Error("Esta partida já foi iniciada ou encerrada.");
     if (next === "encerrada" && (match.status !== "em_andamento" || value(data, "confirm") !== "sim")) throw new Error("Confirme o encerramento da partida em andamento.");
     if (!["em_andamento", "encerrada"].includes(next)) throw new Error("Situação inválida.");
-    await tx.update(matches).set({ status: next as "em_andamento" | "encerrada" }).where(eq(matches.id, id));
+    const penalties = next === "encerrada" ? penaltyInput(data, match) : { homePenalties: null, awayPenalties: null };
+    if (next === "encerrada" && match.stage !== "grupo" && match.homeScore === match.awayScore && penalties.homePenalties === null) throw new Error("Registre a disputa de pênaltis para encerrar este jogo empatado.");
+    await tx.update(matches).set({ status: next as "em_andamento" | "encerrada", ...penalties }).where(eq(matches.id, id));
   }); } catch(e) { redirect(gameMessage(id, gameError(e))); }
   gamePaths(id); redirect(`/admin/jogos/${id}?ok=Partida%20atualizada`);
+}
+
+function penaltyInput(data: FormData, match: { stage: string; homeScore: number; awayScore: number }) {
+  const homeText = value(data, "homePenalties"), awayText = value(data, "awayPenalties");
+  if (!homeText && !awayText) return { homePenalties: null, awayPenalties: null };
+  if (match.stage === "grupo") throw new Error("Jogo da fase de grupos não tem disputa de pênaltis.");
+  if (match.homeScore !== match.awayScore) throw new Error("Só dá para registrar pênaltis quando o jogo termina empatado.");
+  const homePenalties = Number(homeText), awayPenalties = Number(awayText);
+  if (!homeText || !awayText || !Number.isSafeInteger(homePenalties) || !Number.isSafeInteger(awayPenalties) || homePenalties < 0 || awayPenalties < 0) throw new Error("Digite os gols de pênaltis dos dois times, sem números negativos.");
+  if (homePenalties === awayPenalties) throw new Error("A disputa de pênaltis precisa ter um vencedor.");
+  return { homePenalties, awayPenalties };
+}
+
+export async function correctGamePenalties(data: FormData) {
+  await requireAdmin(); const id = value(data, "id");
+  try { await getDb().transaction(async tx => {
+    const match = await lockedMatch(tx, id);
+    if (match.status !== "encerrada") throw new Error("Encerre a partida antes de corrigir os pênaltis.");
+    const penalties = penaltyInput(data, match);
+    if (match.stage !== "grupo" && match.homeScore === match.awayScore && penalties.homePenalties === null) throw new Error("Registre os pênaltis para definir quem passou.");
+    await tx.update(matches).set(penalties).where(eq(matches.id, id));
+  }); } catch(e) { redirect(gameMessage(id, gameError(e))); }
+  gamePaths(id); redirect(`/admin/jogos/${id}?ok=P%C3%AAnaltis%20corrigidos`);
 }
 
 export async function addGoal(data: FormData) {

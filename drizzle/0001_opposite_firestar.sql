@@ -1,0 +1,3 @@
+ALTER TABLE "matches" ADD COLUMN "home_penalties" integer;--> statement-breakpoint
+ALTER TABLE "matches" ADD COLUMN "away_penalties" integer;--> statement-breakpoint
+ALTER TABLE "matches" ADD CONSTRAINT "matches_penalties_valid" CHECK (("matches"."home_penalties" IS NULL AND "matches"."away_penalties" IS NULL) OR ("matches"."home_penalties" IS NOT NULL AND "matches"."away_penalties" IS NOT NULL AND "matches"."home_penalties" >= 0 AND "matches"."away_penalties" >= 0 AND "matches"."home_penalties" <> "matches"."away_penalties" AND "matches"."home_score" = "matches"."away_score" AND "matches"."stage" <> 'grupo'));

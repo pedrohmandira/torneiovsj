@@ -29,9 +29,10 @@ export const matches = pgTable("matches", {
   id: uuid("id").defaultRandom().primaryKey(), tournamentId: uuid("tournament_id").notNull().references(() => tournaments.id, { onDelete: "cascade" }),
   stage: stageEnum("stage").notNull(), round: integer("round"), homeTeamId: uuid("home_team_id").notNull().references(() => teams.id, { onDelete: "restrict" }),
   awayTeamId: uuid("away_team_id").notNull().references(() => teams.id, { onDelete: "restrict" }), status: matchStatusEnum("status").notNull().default("agendada"),
-  homeScore: integer("home_score").notNull().default(0), awayScore: integer("away_score").notNull().default(0), order: integer("order").notNull(),
+  homeScore: integer("home_score").notNull().default(0), awayScore: integer("away_score").notNull().default(0),
+  homePenalties: integer("home_penalties"), awayPenalties: integer("away_penalties"), order: integer("order").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-}, t => [index("matches_tournament_idx").on(t.tournamentId), index("matches_home_idx").on(t.homeTeamId), index("matches_away_idx").on(t.awayTeamId), check("matches_different_teams", sql`${t.homeTeamId} <> ${t.awayTeamId}`), check("matches_scores_nonnegative", sql`${t.homeScore} >= 0 AND ${t.awayScore} >= 0`)]);
+}, t => [index("matches_tournament_idx").on(t.tournamentId), index("matches_home_idx").on(t.homeTeamId), index("matches_away_idx").on(t.awayTeamId), check("matches_different_teams", sql`${t.homeTeamId} <> ${t.awayTeamId}`), check("matches_scores_nonnegative", sql`${t.homeScore} >= 0 AND ${t.awayScore} >= 0`), check("matches_penalties_valid", sql`(${t.homePenalties} IS NULL AND ${t.awayPenalties} IS NULL) OR (${t.homePenalties} IS NOT NULL AND ${t.awayPenalties} IS NOT NULL AND ${t.homePenalties} >= 0 AND ${t.awayPenalties} >= 0 AND ${t.homePenalties} <> ${t.awayPenalties} AND ${t.homeScore} = ${t.awayScore} AND ${t.stage} <> 'grupo')`)]);
 export const goals = pgTable("goals", {
   id: uuid("id").defaultRandom().primaryKey(), matchId: uuid("match_id").notNull().references(() => matches.id, { onDelete: "cascade" }),
   playerId: uuid("player_id").notNull().references(() => players.id, { onDelete: "restrict" }), teamId: uuid("team_id").notNull().references(() => teams.id, { onDelete: "restrict" }),

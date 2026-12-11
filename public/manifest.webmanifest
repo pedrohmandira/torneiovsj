@@ -1,0 +1,13 @@
+{
+  "name": "Torneio Vila São João",
+  "short_name": "Vila São João",
+  "description": "Torneio de futebol society da Vila São João",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0D0D0D",
+  "theme_color": "#0D0D0D",
+  "icons": [
+    { "src": "/icon.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/apple-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

@@ -1,5 +1,5 @@
 export type Team = { id: string; name: string };
-export type Match = { id: string; homeTeamId: string; awayTeamId: string; homeScore: number; awayScore: number; status: string; stage?: string };
+export type Match = { id: string; homeTeamId: string; awayTeamId: string; homeScore: number; awayScore: number; homePenalties?: number | null; awayPenalties?: number | null; status: string; stage?: string };
 export type Goal = { matchId: string; teamId: string; playerId: string; isOwnGoal: boolean };
 export type Standing = Team & { points: number; played: number; wins: number; draws: number; losses: number; goalsFor: number; goalsAgainst: number; goalDifference: number };
 
@@ -15,7 +15,7 @@ export function scoreFromGoals(match: Match, goals: Goal[]) {
 
 export function calculateStandings(teams: Team[], matches: Match[], goals: Goal[] = []): Standing[] {
   const rows = new Map(teams.map(team => [team.id, { ...team, points: 0, played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, goalDifference: 0 }]));
-  const finished = matches.filter(match => match.status === "encerrada");
+  const finished = matches.filter(match => match.status === "encerrada" && (!match.stage || match.stage === "grupo"));
   for (const match of finished) {
     const home = rows.get(match.homeTeamId), away = rows.get(match.awayTeamId);
     if (!home || !away) continue;

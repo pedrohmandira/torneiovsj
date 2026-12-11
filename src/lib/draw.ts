@@ -5,9 +5,9 @@ export function rosterSignature(players: readonly DrawPlayer[]) {
   return [...players].sort((a, b) => a.id.localeCompare(b.id)).map(p => `${p.id}:${p.name}:${p.isGoalkeeper ? 1 : 0}`).join("|");
 }
 const identities = [
-  ["Time Azul", "#1769aa"], ["Time Vermelho", "#b52832"], ["Time Verde", "#247242"],
-  ["Time Amarelo", "#aa7200"], ["Time Roxo", "#74439a"], ["Time Laranja", "#b85512"],
-  ["Time Marinho", "#204967"], ["Time Vinho", "#8f3856"],
+  ["Time Azul", "#1B5FC9"], ["Time Vermelho", "#E0241F"], ["Time Amarelo", "#F5C518"],
+  ["Time Branco", "#FFFFFF"], ["Time Cinza", "#8C9196"], ["Time Preto", "#0D0D0D"],
+  ["Time Azul 2", "#1B5FC9"], ["Time Vermelho 2", "#E0241F"],
 ] as const;
 
 function randomFromSeed(seed: string) {

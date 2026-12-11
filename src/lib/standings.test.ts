@@ -32,3 +32,9 @@ test("gol contra vai para o adversário", () => {
   const rows = calculateStandings(teams.slice(0,2), [match("1","A","B",1,0)], [{ matchId:"1", teamId:"A", playerId:"p", isOwnGoal:true }]);
   assert.equal(rows[0].id,"B"); assert.equal(rows[0].goalsFor,1);
 });
+test("pênaltis e mata-mata não alteram pontos nem saldo da classificação", () => {
+  const group = { ...match("g", "A", "B", 2, 2), stage: "grupo" };
+  const final = { ...match("f", "A", "B", 2, 2), stage: "final", homePenalties: 4, awayPenalties: 3 };
+  const rows = calculateStandings(teams.slice(0, 2), [group, final]);
+  assert.deepEqual(rows.map(row => [row.points, row.played, row.goalsFor, row.goalDifference]), [[1, 1, 2, 0], [1, 1, 2, 0]]);
+});
