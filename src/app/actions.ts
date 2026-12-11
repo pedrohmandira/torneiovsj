@@ -132,7 +132,7 @@ import { goals, matches, matchGoalkeepers } from "@/db/schema";
 import { roundRobin } from "@/lib/schedule";
 
 const gameMessage = (id: string, text: string) => message(id ? `/admin/jogos/${id}` : "/admin/jogos", text);
-function gameError(error: unknown) { return error instanceof Error ? error.message : "Não foi possível salvar. Tente de novo."; }
+function gameError(error: unknown) { return error instanceof Error && !error.message.startsWith("Failed query:") ? error.message : "Não foi possível salvar. Tente de novo."; }
 function gamePaths(id?: string) { revalidatePath("/jogos"); revalidatePath("/admin/jogos"); if (id) { revalidatePath(`/jogos/${id}`); revalidatePath(`/admin/jogos/${id}`); } revalidatePath("/classificacao"); revalidatePath("/artilharia"); revalidatePath("/premiacao"); }
 async function lockedMatch(tx: Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0], id: string) {
   const [match] = await tx.select().from(matches).where(and(eq(matches.id, id), eq(matches.tournamentId, TOURNAMENT_ID))).for("update");
@@ -246,6 +246,7 @@ export async function addGoal(data: FormData) {
   await requireAdmin(); const id = value(data, "id"), playerId = value(data, "playerId"), teamId = value(data, "teamId");
   const own = value(data, "ownGoal") === "sim", minuteText = value(data, "minute");
   const minute = minuteText ? Number(minuteText) : null;
+  if (!/^[a-f0-9-]{36}$/.test(playerId)) redirect(gameMessage(id, "Escolha quem fez o gol."));
   if (minute !== null && (!Number.isInteger(minute) || minute < 0 || minute > 300)) redirect(gameMessage(id, "Confira o minuto do gol ou deixe em branco."));
   try { await getDb().transaction(async tx => {
     const match = await lockedMatch(tx, id);
