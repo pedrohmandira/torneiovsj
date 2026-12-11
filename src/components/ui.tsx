@@ -1,0 +1,17 @@
+import type { ComponentProps, ReactNode } from "react";
+import Link from "next/link";
+
+export function SiteHeader({ admin = false }: { admin?: boolean }) {
+  return <header className="site-header"><div className="wrap header-inner"><Link className="brand" href="/">Vila São João <span>Futebol society</span></Link><nav aria-label="Navegação principal"><Link href="/">Início</Link><Link href="/times">Times</Link><Link href="/jogos">Jogos</Link><Link href="/classificacao">Classificação</Link><Link href="/artilharia">Artilharia</Link><Link href="/premiacao">Premiação</Link>{admin && <><Link href="/admin/jogadores">Jogadores</Link><Link href="/admin/sorteio">Sorteio</Link><Link href="/admin/jogos">Gerir jogos</Link></>}</nav></div></header>;
+}
+export function Notice({ children, type = "info" }: { children: ReactNode; type?: "info" | "error" | "success" }) { return <div className={`notice notice-${type}`} role={type === "error" ? "alert" : "status"}>{children}</div>; }
+export function PageTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) { return <div className="page-title"><p className="eyebrow">{eyebrow}</p><h1>{title}</h1>{children && <p className="lead">{children}</p>}</div>; }
+// ai-design-check-ignore-next-line use-shared-components -- This is the shared input component itself.
+export function Input(props: ComponentProps<"input">) { return <input {...props} />; }
+// ai-design-check-ignore-next-line use-shared-components -- This is the shared select component itself.
+export function Select(props: ComponentProps<"select">) { return <select {...props} />; }
+// ai-design-check-ignore-next-line use-shared-components -- This is the shared button component itself.
+export function Button(props: ComponentProps<"button">) { return <button {...props} />; }
+export function PlayerFields({ player }: { player?: { name: string; nickname: string | null; phone: string | null; eligibility: "morador" | "rachao" | "ambos"; isGoalkeeper: boolean } }) {
+  return <div className="fields"><label>Seu nome<Input name="name" type="text" autoComplete="name" required minLength={2} maxLength={120} defaultValue={player?.name} placeholder="Nome e sobrenome" /></label><label>Apelido <span className="optional">opcional</span><Input name="nickname" type="text" maxLength={80} defaultValue={player?.nickname ?? ""} placeholder="Como te chamam no campo" /></label><label>Telefone <span className="optional">opcional</span><Input name="phone" type="tel" autoComplete="tel" maxLength={30} defaultValue={player?.phone ?? ""} placeholder="(00) 00000-0000" /></label><fieldset><legend>Você participa como?</legend><div className="choices"><label><Input type="radio" name="eligibility" value="morador" defaultChecked={player?.eligibility === "morador"} required /> Moro na vila</label><label><Input type="radio" name="eligibility" value="rachao" defaultChecked={player?.eligibility === "rachao"} /> Vou ao rachão de segunda</label><label><Input type="radio" name="eligibility" value="ambos" defaultChecked={player?.eligibility === "ambos"} /> Os dois</label></div></fieldset><fieldset><legend>Você é goleiro?</legend><div className="choices"><label><Input type="radio" name="isGoalkeeper" value="sim" defaultChecked={player?.isGoalkeeper === true} required /> Sim</label><label><Input type="radio" name="isGoalkeeper" value="nao" defaultChecked={player?.isGoalkeeper === false} /> Não</label></div></fieldset></div>;
+}
