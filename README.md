@@ -98,3 +98,9 @@ pnpm test:e2e
 ```
 
 O comando se conecta por padrão a `postgresql://localhost:5432/postgres` para criar o banco descartável. Se a conexão local exige outro usuário, senha ou porta, defina `E2E_PG_URL` como URL de um banco de manutenção existente, por exemplo `E2E_PG_URL=postgresql://usuario:senha@localhost:5432/postgres pnpm test:e2e`. Não aponte `E2E_PG_URL` para um banco remoto ou compartilhado: o usuário precisa poder criar e excluir bancos. A suíte roda com um worker para manter os cenários isolados e valida inscrição, acesso admin, lançamento e remoção de gols e os três critérios de desempate.
+
+### Playwright no Neon
+
+Com o Neon CLI autenticado e `.env.local` preenchido, execute `E2E_NEON=1 pnpm test:e2e`. O executor cria uma branch Neon temporária a partir de `production`, usa a URL pooled dessa branch para a aplicação e os testes, e remove a branch ao terminar, inclusive após falha. As operações de `TRUNCATE` dos testes ficam restritas a essa branch. A branch `production` nunca é truncada. A opção `E2E_SPEC=scripts/simulation.spec.ts` roda a simulação completa da interface em uma branch igualmente temporária: `E2E_NEON=1 E2E_SPEC=scripts/simulation.spec.ts pnpm test:e2e`.
+
+Para medir o runtime de Workers com dados da simulação, rode a simulação com `E2E_KEEP_BRANCH=1`, anote apenas o **nome** da branch criado pelo executor e execute `node scripts/profile-neon.mjs <nome-da-branch>`. Depois, remova a branch com `neon branches delete <nome-da-branch> --project-id autumn-pond-21681417`. A opção de manter a branch serve somente para esta medição temporária. O perfil usa `wrangler dev` e a binding local do Hyperdrive apontando para essa branch, sem deploy.

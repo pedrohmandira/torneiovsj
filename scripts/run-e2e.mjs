@@ -5,13 +5,17 @@ import { cp, mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import postgres from 'postgres';
+import { config } from 'dotenv';
 
-const maintenanceUrl = new URL(process.env.E2E_PG_URL || 'postgresql://localhost:5432/postgres');
+if (process.env.E2E_NEON === '1') config({ path: '.env.local' });
+const neonMode = process.env.E2E_NEON === '1';
+const branchName = `e2e-${randomUUID().replaceAll('-', '').slice(0, 16)}`;
+const maintenanceUrl = neonMode ? null : new URL(process.env.E2E_PG_URL || 'postgresql://localhost:5432/postgres');
 const dbName = `torneio_vsj_e2e_${randomUUID().replaceAll('-', '')}`;
-const testUrl = new URL(maintenanceUrl);
-testUrl.pathname = `/${dbName}`;
-const env = { ...process.env, DATABASE_URL: testUrl.href, ADMIN_PASSWORD: `e2e-${randomUUID()}` };
-const admin = postgres(maintenanceUrl.href, { max: 1 });
+const testUrl = maintenanceUrl ? new URL(maintenanceUrl) : null;
+if (testUrl) testUrl.pathname = `/${dbName}`;
+const env = { ...process.env, ...(testUrl ? { DATABASE_URL: testUrl.href } : {}), ADMIN_PASSWORD: `e2e-${randomUUID()}` };
+const admin = maintenanceUrl ? postgres(maintenanceUrl.href, { max: 1 }) : null;
 let app;
 let appDir;
 
@@ -20,6 +24,17 @@ function run(command, args, extraEnv = env) {
     const child = spawn(command, args, { stdio: 'inherit', env: extraEnv });
     child.on('error', reject);
     child.on('exit', code => code === 0 ? resolve() : reject(new Error(`${command} ${args.join(' ')} exited ${code}`)));
+  });
+}
+function capture(command, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let output = '';
+    child.stdout.on('data', chunk => { output += chunk; });
+    // Neon may include credentials in diagnostics; never print stderr.
+    child.stderr.resume();
+    child.on('error', reject);
+    child.on('exit', code => code === 0 ? resolve(output.trim()) : reject(new Error(`${command} failed with exit ${code}`)));
   });
 }
 async function freePort() {
@@ -39,10 +54,19 @@ async function ready(url) {
 }
 
 let failed = false;
+let branchCreated = false;
 try {
-  console.log(`Creating disposable database ${dbName}`);
-  await admin.unsafe(`CREATE DATABASE "${dbName}"`);
-  await run('pnpm', ['db:migrate']);
+  if (neonMode) {
+    if (!process.env.DATABASE_URL_UNPOOLED) throw new Error('DATABASE_URL_UNPOOLED is required for E2E_NEON');
+    await capture('neon', ['branches', 'create', '--project-id', 'autumn-pond-21681417', '--parent', 'production', '--name', branchName, '--no-secrets']);
+    branchCreated = true;
+    env.DATABASE_URL = await capture('neon', ['connection-string', branchName, '--project-id', 'autumn-pond-21681417', '--pooled']);
+    console.log(`Created disposable Neon branch ${branchName}`);
+  } else {
+    console.log(`Creating disposable database ${dbName}`);
+    await admin.unsafe(`CREATE DATABASE "${dbName}"`);
+    await run('pnpm', ['db:migrate']);
+  }
   const port = await freePort();
   const baseUrl = `http://localhost:${port}`;
   appDir = await mkdtemp(join(tmpdir(), 'torneio-vsj-e2e-app-'));
@@ -55,7 +79,7 @@ try {
     cwd: appDir, env: { ...env, PORT: String(port) }, stdio: 'inherit', detached: true,
   });
   await ready(`http://127.0.0.1:${port}`);
-  await run('pnpm', ['exec', 'playwright', 'test'], { ...env, E2E_BASE_URL: baseUrl });
+  await run('pnpm', ['exec', 'playwright', 'test', ...(process.env.E2E_SPEC ? [process.env.E2E_SPEC] : [])], { ...env, E2E_BASE_URL: baseUrl });
 } catch (error) {
   failed = true;
   console.error(error);
@@ -64,10 +88,17 @@ try {
     try { process.kill(-app.pid, 'SIGTERM'); } catch { /* already stopped */ }
   }
   try {
-    await admin.unsafe(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
-    console.log(`Dropped disposable database ${dbName}`);
+    if (neonMode) {
+      if (branchCreated && process.env.E2E_KEEP_BRANCH !== '1') {
+        await capture('neon', ['branches', 'delete', branchName, '--project-id', 'autumn-pond-21681417']);
+        console.log(`Deleted disposable Neon branch ${branchName}`);
+      }
+    } else {
+      await admin.unsafe(`DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
+      console.log(`Dropped disposable database ${dbName}`);
+    }
   } catch (error) { failed = true; console.error(error); }
   if (appDir) await rm(appDir, { recursive: true, force: true });
-  await admin.end();
+  if (admin) await admin.end();
 }
 if (failed) process.exitCode = 1;

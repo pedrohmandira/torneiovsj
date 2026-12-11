@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
-  testDir: './e2e',
+  testDir: process.env.E2E_SPEC ? '.' : './e2e',
   workers: 1,
   fullyParallel: false,
   timeout: 45_000,
