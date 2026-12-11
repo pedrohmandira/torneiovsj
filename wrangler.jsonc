@@ -1,0 +1,11 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "torneio-vila-sao-joao",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-11",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "torneio-vila-sao-joao" }],
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "REPLACE_WITH_HYPERDRIVE_ID", "localConnectionString": "postgresql://user:password@localhost:5432/torneio_vsj" }],
+  "observability": { "enabled": true }
+}

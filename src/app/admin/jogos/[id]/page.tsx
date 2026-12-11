@@ -14,8 +14,9 @@ export default async function AdminGamePage({ params, searchParams }: { params: 
   await requireAdmin(); const { id } = await params, query = await searchParams;
   let game, teamList, goalList, playerList, memberships, keepers;
   try {
-    [game] = await getDb().select().from(matches).where(eq(matches.id, id)).limit(1); if (!game) notFound();
-    [teamList, goalList, playerList, memberships, keepers] = await Promise.all([getDb().select().from(teams).where(eq(teams.tournamentId, game.tournamentId)), getDb().select().from(goals).where(eq(goals.matchId, id)).orderBy(asc(goals.createdAt), asc(goals.id)), getDb().select().from(players).where(eq(players.tournamentId, game.tournamentId)), getDb().select().from(teamPlayers), getDb().select().from(matchGoalkeepers).where(eq(matchGoalkeepers.matchId, id))]);
+    const db = getDb();
+    [game] = await db.select().from(matches).where(eq(matches.id, id)).limit(1); if (!game) notFound();
+    [teamList, goalList, playerList, memberships, keepers] = await Promise.all([db.select().from(teams).where(eq(teams.tournamentId, game.tournamentId)), db.select().from(goals).where(eq(goals.matchId, id)).orderBy(asc(goals.createdAt), asc(goals.id)), db.select().from(players).where(eq(players.tournamentId, game.tournamentId)), db.select().from(teamPlayers), db.select().from(matchGoalkeepers).where(eq(matchGoalkeepers.matchId, id))]);
   } catch (e) { if (e && typeof e === "object" && "digest" in e) throw e; return <><SiteHeader admin /><main className="wrap"><Notice type="error">Não foi possível carregar a partida. Atualize a página em instantes.</Notice></main></>; }
   const home = teamList.find(t => t.id === game.homeTeamId), away = teamList.find(t => t.id === game.awayTeamId);
   if (!home || !away) notFound();

@@ -41,15 +41,60 @@ O schema está em `src/db/schema.ts`. Depois de uma alteração, use `pnpm db:ge
 
 As telas de administração gerenciam partidas, gols e goleiros por partida. Gols contra são marcados em `is_own_goal` e excluídos da artilharia.
 
-## Deploy na Vercel com Neon
+## Publicar no Cloudflare Workers com Neon
 
-1. Crie o Postgres no Neon e copie a URL de conexão com SSL.
-2. Configure `DATABASE_URL` e `ADMIN_PASSWORD` como variáveis de ambiente no projeto Vercel, para produção e preview conforme necessário.
-3. Aplique as migrations no banco de produção com `DATABASE_URL` definido no terminal: `pnpm db:migrate`.
-4. Importe o repositório na Vercel. O build usa `pnpm build`.
+O aplicativo usa o adaptador OpenNext para rodar o Next.js no Workers. O Hyperdrive é uma conexão com pool para um Postgres externo; ele **não** cria o banco. O plano gratuito do Workers limita cada requisição a 10 ms de CPU. As medições locais em `docs/cloudflare-cpu.md` mostram que algumas rotas chegam ou ultrapassam esse limite: acompanhe os erros `exceededCpu` depois de publicar e considere o plano pago se ocorrerem. O plano gratuito do Hyperdrive permite até 100.000 consultas por dia.
 
-Não rode `db:generate` durante o deploy. As migrations ficam versionadas. Antes de colocar o link no grupo, teste uma inscrição e o acesso à administração no ambiente publicado.
+1. Crie contas no [Neon](https://console.neon.tech/) e no [Cloudflare](https://dash.cloudflare.com/). No Neon, crie um projeto e um banco Postgres. Em **Connection Details**, selecione o banco e a role, **desmarque Connection pooling** e copie a URL de conexão direta com SSL. Guarde a URL em local seguro. O Hyperdrive fará o pooling. Instale Node.js 22 e pnpm 11 no computador de publicação e execute `pnpm install` neste diretório.
+2. Entre na Cloudflare pelo terminal com `pnpm exec wrangler login`. No terminal, carregue a URL do Neon sem gravá-la no repositório:
+
+   ```sh
+   read -s 'NEON_DATABASE_URL?Cole a URL direta do Neon: '
+   echo
+   export NEON_DATABASE_URL
+   ```
+
+3. Crie o Hyperdrive apontando para o Neon, com **cache de consultas desligado**. Isso é necessário porque o Hyperdrive não invalida SELECTs em cache depois de um gol ou outra escrita:
+
+   ```sh
+   pnpm exec wrangler hyperdrive create torneio-vsj --connection-string="$NEON_DATABASE_URL" --caching-disabled
+   ```
+
+   Copie o `id` exibido e substitua `REPLACE_WITH_HYPERDRIVE_ID` em `wrangler.jsonc`. Se a configuração já existir e o cache estiver ativo, use `pnpm exec wrangler hyperdrive update ID --caching-disabled`.
+4. Aplique as migrations no banco do Neon antes de publicar:
+
+   ```sh
+   DATABASE_URL="$NEON_DATABASE_URL" pnpm db:migrate
+   unset NEON_DATABASE_URL
+   ```
+
+   Não rode `db:generate` no deploy. As migrations já estão versionadas.
+5. Publique com `pnpm deploy`. O primeiro deploy cria o Worker `torneio-vila-sao-joao`. Em seguida, defina a senha de administração como **secret do Worker**:
+
+   ```sh
+   pnpm exec wrangler secret put ADMIN_PASSWORD
+   ```
+
+   O comando pedirá a senha sem mostrá-la. Use uma senha longa, exclusiva e aleatória. O secret é lido em tempo de execução; não configure `DATABASE_URL` no Worker, pois a conexão de produção vem da binding `HYPERDRIVE`. Após definir o secret, teste a página inicial, uma inscrição e `/admin/entrar` no endereço exibido pelo deploy.
+
+Para experimentar o runtime de Workers **sem publicar**, mantenha o Postgres local ligado, aplique `pnpm db:migrate`, defina `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` com sua URL local (com usuário e senha, se necessário) e execute `pnpm preview`. Exemplo: `export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE='postgresql://usuario:senha@localhost:5432/torneio_vsj'`. Nesse modo a binding conecta diretamente ao banco local, sem o pool ou cache real do Hyperdrive. `pnpm dev` continua usando `DATABASE_URL` de `.env.local` no Next.js tradicional.
+
+Fontes: [OpenNext](https://opennext.js.org/cloudflare/get-started), [Hyperdrive com Neon](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/postgres-database-providers/neon/), [cache do Hyperdrive](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/) e [limites do Workers](https://developers.cloudflare.com/workers/platform/limits/).
 
 ## Verificação
 
 `pnpm build`, `pnpm lint` e `pnpm test`. Os testes do sorteio usam `node:test` executado por `tsx`, pois permitem testar TypeScript sem adicionar uma estrutura de testes pesada.
+
+### Testes de navegador
+
+A suíte usa Playwright (Chromium) para exercitar os formulários e a classificação como aparecem para uma pessoa. Ela cria um banco PostgreSQL exclusivo com nome aleatório, aplica as migrations, inicia o Next.js em uma porta livre e apaga o banco ao terminar, inclusive quando um teste falha. Não usa nem apaga o banco configurado em `.env.local`.
+
+Em uma máquina limpa, instale Node.js 22, pnpm 11 e PostgreSQL 17. No macOS com Homebrew, inicie o servidor local com `/opt/homebrew/bin/pg_ctl -D /opt/homebrew/var/postgresql@17 -l /tmp/torneio-vsj-postgres.log start`. O usuário local do Postgres precisa ter permissão de criar bancos. Depois, no diretório do projeto:
+
+```sh
+pnpm install
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+O comando se conecta por padrão a `postgresql://localhost:5432/postgres` para criar o banco descartável. Se a conexão local exige outro usuário, senha ou porta, defina `E2E_PG_URL` como URL de um banco de manutenção existente, por exemplo `E2E_PG_URL=postgresql://usuario:senha@localhost:5432/postgres pnpm test:e2e`. Não aponte `E2E_PG_URL` para um banco remoto ou compartilhado: o usuário precisa poder criar e excluir bancos. A suíte roda com um worker para manter os cenários isolados e valida inscrição, acesso admin, lançamento e remoção de gols e os três critérios de desempate.

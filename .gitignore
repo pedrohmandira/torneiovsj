@@ -1,7 +1,12 @@
 node_modules
 .next
+.open-next
+.dev.vars
+.wrangler
 .env
 .env.local
 .env.*.local
 !.env.example
 *.tsbuildinfo
+test-results/
+playwright-report/

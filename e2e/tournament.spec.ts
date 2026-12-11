@@ -1,0 +1,110 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test, type Page } from '@playwright/test';
+import postgres from 'postgres';
+
+const tournamentId = '00000000-0000-4000-8000-000000000001';
+const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+
+test.afterAll(async () => { await sql.end(); });
+test.beforeEach(async () => {
+  await sql`TRUNCATE players, teams CASCADE`;
+  await sql`UPDATE tournaments SET status = 'inscricoes' WHERE id = ${tournamentId}`;
+});
+
+async function login(page: Page) {
+  await page.goto('/admin/jogadores');
+  await expect(page).toHaveURL(/\/admin\/entrar/);
+  await page.locator('[name=password]').fill(process.env.ADMIN_PASSWORD!);
+  await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/jogadores/);
+}
+
+async function fixture() {
+  const teamNames = ['Time Zeta', 'Time Alfa', 'Time C', 'Time D'];
+  const teamIds = teamNames.map(() => randomUUID());
+  const playerIds = teamNames.map(() => randomUUID());
+  for (let i = 0; i < teamNames.length; i++) {
+    await sql`INSERT INTO teams (id, tournament_id, name, color) VALUES (${teamIds[i]}, ${tournamentId}, ${teamNames[i]}, '#123456')`;
+    await sql`INSERT INTO players (id, tournament_id, name, eligibility) VALUES (${playerIds[i]}, ${tournamentId}, ${`Jogador ${i + 1}`}, 'morador')`;
+    await sql`INSERT INTO team_players (team_id, player_id) VALUES (${teamIds[i]}, ${playerIds[i]})`;
+  }
+  await sql`UPDATE tournaments SET status = 'em_andamento' WHERE id = ${tournamentId}`;
+  return { teamNames, teamIds, playerIds };
+}
+
+async function match(teamIds: string[], home: number, away: number, homeScore = 0, awayScore = 0, status = 'encerrada') {
+  const id = randomUUID();
+  const [{ order }] = await sql`SELECT COALESCE(MAX("order"), 0) + 1 AS "order" FROM matches`;
+  await sql`INSERT INTO matches (id, tournament_id, stage, home_team_id, away_team_id, status, home_score, away_score, "order")
+    VALUES (${id}, ${tournamentId}, 'grupo', ${teamIds[home]}, ${teamIds[away]}, ${status}, ${homeScore}, ${awayScore}, ${order})`;
+  return id;
+}
+
+async function addGoal(page: Page, team: string, player: string) {
+  const before = await page.locator('.goal-list li').count();
+  await page.getByRole('button', { name: `Gol para o ${team}` }).click();
+  await page.locator('.goal-picker').getByRole('button', { name: player, exact: true }).click();
+  await expect(page.locator('.goal-list li')).toHaveCount(before + 1);
+  await expect(page.locator('body')).not.toContainText('Failed query');
+}
+
+test('inscrição pública recusa nome duplicado e login protege admin', async ({ page }) => {
+  await page.goto('/inscricao');
+  await page.locator('[name=name]').fill('Maria da Silva');
+  await page.locator('[name=eligibility][value=morador]').check();
+  await page.locator('[name=isGoalkeeper][value=nao]').check();
+  await page.getByRole('button', { name: 'Confirmar inscrição' }).click();
+  await expect(page.getByRole('status')).toContainText('Maria da Silva');
+  await page.goto('/inscricao');
+  await page.locator('[name=name]').fill('maria da silva');
+  await page.locator('[name=eligibility][value=morador]').check();
+  await page.locator('[name=isGoalkeeper][value=nao]').check();
+  await page.getByRole('button', { name: 'Confirmar inscrição' }).click();
+  await expect(page.locator('main [role=alert]')).toContainText('Esse nome já está na lista');
+  await expect(page.locator('body')).not.toContainText('Failed query');
+  await login(page);
+});
+
+test('gol pelo botão do jogador, desfazer, remover e validar jogador vazio', async ({ page }) => {
+  const { teamIds } = await fixture();
+  const id = await match(teamIds, 0, 1, 0, 0, 'em_andamento');
+  await login(page);
+  await page.goto(`/admin/jogos/${id}`);
+  await addGoal(page, 'Time Zeta', 'Jogador 1');
+  await expect(page.locator('.scoreboard-score')).toHaveAttribute('aria-label', 'Placar 1 a 0');
+  await expect(page.locator('.goal-list li')).toContainText(['Jogador 1']);
+  await page.getByRole('button', { name: 'Desfazer último gol' }).click();
+  await expect(page.locator('.scoreboard-score')).toHaveAttribute('aria-label', 'Placar 0 a 0');
+  await expect(page.locator('.goal-list li')).toHaveCount(0);
+  await addGoal(page, 'Time Zeta', 'Jogador 1');
+  await addGoal(page, 'Time Alfa', 'Jogador 2');
+  await page.getByRole('button', { name: 'Remover gol de Jogador 1' }).click();
+  await expect(page.locator('.scoreboard-score')).toHaveAttribute('aria-label', 'Placar 0 a 1');
+  await expect(page.locator('.goal-list li')).toHaveCount(1);
+  await expect(page.locator('.goal-list li')).toContainText(['Jogador 2']);
+  await page.getByRole('button', { name: 'Gol para o Time Zeta' }).click();
+  await page.locator('.goal-picker form').evaluate((form: HTMLFormElement) => form.requestSubmit());
+  await expect(page.locator('main [role=alert]').filter({ hasText: 'Escolha quem fez o gol.' })).toHaveCount(1);
+  await expect(page.locator('body')).not.toContainText('Failed query');
+});
+
+const cases = [
+  { label: 'saldo', games: [[0, 1, 3, 0], [0, 2, 0, 1], [1, 3, 1, 0]], expected: { zeta: [3, 2, 3], alfa: [3, -2, 1] } },
+  { label: 'gols pró', games: [[0, 1, 1, 2], [0, 2, 3, 2], [1, 3, 0, 1]], expected: { zeta: [3, 0, 4], alfa: [3, 0, 2] } },
+  { label: 'confronto direto', games: [[0, 1, 1, 0], [0, 2, 0, 1], [1, 3, 1, 0]], expected: { zeta: [3, 0, 1], alfa: [3, 0, 1] } },
+] as const;
+
+for (const scenario of cases) test(`classificação desempata por ${scenario.label}`, async ({ page }) => {
+  const { teamIds } = await fixture();
+  for (const [home, away, homeScore, awayScore] of scenario.games) await match(teamIds, home, away, homeScore, awayScore);
+  await page.goto('/classificacao');
+  const rows = page.locator('.standings-table tbody tr');
+  const visible = await rows.evaluateAll(trs => trs.map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent?.trim())));
+  const zeta = visible.find(row => row[0] === 'Time Zeta')!;
+  const alfa = visible.find(row => row[0] === 'Time Alfa')!;
+  const numbers = (row: (string | undefined)[]) => [Number(row[1]), Number(row[2]), Number(row[7])];
+  expect(numbers(zeta)).toEqual(scenario.expected.zeta);
+  expect(numbers(alfa)).toEqual(scenario.expected.alfa);
+  expect(visible.findIndex(row => row[0] === 'Time Zeta')).toBeLessThan(visible.findIndex(row => row[0] === 'Time Alfa'));
+  console.log(`${scenario.label}: esperado Zeta ${scenario.expected.zeta.join('/')} > Alfa ${scenario.expected.alfa.join('/')}; tela Zeta ${numbers(zeta).join('/')} > Alfa ${numbers(alfa).join('/')}`);
+});
