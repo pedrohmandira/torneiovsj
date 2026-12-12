@@ -6,6 +6,9 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "torneio-vila-sao-joao" }],
+  "r2_buckets": [{ "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "torneio-vsj-cache" }],
+  "durable_objects": { "bindings": [{ "name": "NEXT_TAG_CACHE_DO_SHARDED", "class_name": "DOShardedTagCache" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOShardedTagCache"] }],
   "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "REPLACE_WITH_HYPERDRIVE_ID", "localConnectionString": "postgresql://user:password@localhost:5432/torneio_vsj" }],
   "observability": { "enabled": true }
 }

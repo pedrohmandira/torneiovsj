@@ -3,7 +3,7 @@ import { calculateGoalkeepers, calculateScorers, MIN_GOALKEEPER_GAMES } from "@/
 import { amount } from "@/lib/format";
 import { loadResults } from "../classificacao/data";
 
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
 export default async function ScoringPage() {
   let data: Awaited<ReturnType<typeof loadResults>> | null = null;
   try { data = await loadResults(); } catch { /* indisponível */ }

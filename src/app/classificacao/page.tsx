@@ -2,7 +2,7 @@ import { Notice, PageTitle, SiteHeader } from "@/components/ui";
 import { calculateStandings } from "@/lib/standings";
 import { loadResults } from "./data";
 
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
 export default async function ClassificationPage() {
   let data: Awaited<ReturnType<typeof loadResults>> | null = null;
   try { data = await loadResults(); } catch { /* indisponível */ }

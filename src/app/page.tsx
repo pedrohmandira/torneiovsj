@@ -5,7 +5,7 @@ import { getDb } from "@/db";
 import { players } from "@/db/schema";
 import { getTournament } from "@/lib/tournament";
 import { SiteHeader, Notice, ActionLink } from "@/components/ui";
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
 export default async function Home() {
   let roster: { id: string; name: string; nickname: string | null }[] | null = null;
   let open = false;

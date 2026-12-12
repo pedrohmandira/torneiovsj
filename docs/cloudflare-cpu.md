@@ -35,3 +35,66 @@ Todas as respostas foram HTTP 200; a rota administrativa recebeu um cookie assin
 `loadResults()` passou a reutilizar um único cliente Drizzle para a consulta do torneio e as demais consultas da página e a buscar somente as colunas usadas por classificação, artilharia e premiação. Não houve alteração de schema, regras de pontuação, cache ou resultados. O teste de simulação confrontou pontos, gols, artilharia, goleiros e premiação com cálculos independentes feitos a partir dos jogos lançados pela interface.
 
 **Veredito: não há margem confiável para afirmar que o plano gratuito de 10 ms de CPU aguenta o sistema.** `/artilharia` passou de 10 ms em 1/24 requisições, `/premiacao` em 2/24, `/classificacao` em 3/24 e a página administrativa de jogo em 8/24, inclusive após aquecimento. As medianas ficaram abaixo de 10 ms, mas os estouros são reais na amostra local; o tamanho do torneio e a infraestrutura publicada podem alterar os números. Esta é uma medição do workerd local com rede até o Neon, sem o pool remoto do Hyperdrive. A telemetria `cpuTimeMs`/`exceededCpu` do Worker publicado permanece não verificada porque não houve deploy.
+
+## Fase 10: páginas públicas em cache, invalidação por escrita
+
+Medição local em 11/12/2026 com OpenNext 1.20.20, Next 15.5.29 e uma branch descartável do Neon com **20 jogadores, 9 partidas encerradas e 21 gols**, mesmo volume da medição anterior. `scripts/seed-profile.mjs` monta essa amostra e `scripts/profile-neon.mjs` usa CDP com intervalo de 0,1 ms. Foram 2 séries de 12 acessos por rota, reiniciando o workerd. O armazenamento R2 local persistiu entre séries, como persistiria entre reinícios do Worker; o primeiro acesso da primeira série é o primeiro após popular o cache. A mediana aquecida exclui os dois primeiros de cada série. Todos responderam HTTP 200. Os números são estimativas de amostragem local, não `cpuTimeMs` de produção.
+
+| Rota | Antes: CPU aquecida mediana, séries 1/2 | Depois: CPU aquecida mediana, séries 1/2 | Depois: primeiro acesso, séries 1/2 | CPU > 10 ms antes → depois |
+| --- | ---: | ---: | ---: | ---: |
+| `/` | 7,1 / 6,4 ms | 0,7 / 0,6 ms | 2,8 / 1,4 ms | 1/24 → 0/24 |
+| `/times` | não medida | 0,6 / 0,5 ms | 9,8 / 0,5 ms | — → 0/24 |
+| `/classificacao` | 8,4 / 5,9 ms | 0,7 / 0,6 ms | 15,9 / 0,8 ms | 3/24 → 1/24 |
+| `/artilharia` | 8,6 / 6,1 ms | 0,6 / 0,6 ms | 11,0 / 0,5 ms | 1/24 → 1/24 |
+| `/premiacao` | 6,8 / 5,6 ms | 0,6 / 0,5 ms | 10,8 / 0,5 ms | 2/24 → 1/24 |
+| `/jogos` | 6,8 / 5,7 ms | 0,6 / 0,7 ms | 10,4 / 0,9 ms | 0/24 → 1/24 |
+| `/jogos/[id]` | não medida | 0,6 / 0,6 ms | 9,1 / 0,8 ms | — → 0/24 |
+| `/admin/jogos/[id]` | 9,4 / 7,1 ms | 7,5 / 7,2 ms | 17,0 / 77,3 ms | 8/24 → 3/24 |
+
+O maior valor aquecido da rota administrativa foi **9,6 ms**; nas públicas, **1,5 ms**. O pior valor da primeira requisição administrativa foi **77,3 ms**, excedendo o limite em **67,3 ms**. As leituras públicas após cache cabem com folga, mas uma invalidação reabre o custo da primeira renderização. **Veredito: ainda não cabe com segurança no limite gratuito de 10 ms por invocação**, sobretudo no primeiro acesso a `/admin/jogos/[id]` e na primeira renderização de `/classificacao`. A tolerância local a estouros ocasionais não garante o comportamento publicado. As Server Actions de escrita também não foram perfiladas; publicação e telemetria real continuam necessárias para uma decisão final.
+
+O teste `E2E_NEON=1 E2E_WORKER_CACHE=1 pnpm test:e2e` executa uma build do Worker, abre o placar e a classificação para aquecer o cache, lança gol pela tela do admin, confirma **1×0 na visita pública seguinte**, encerra a partida e confirma **1 gol pró na classificação na visita seguinte**. A classificação só conta partidas encerradas, conforme a regra de negócio.
+
+O cache incremental usa **R2 Standard**; o índice síncrono de invalidação usa **Durable Object SQLite**. Não há TTL nem cache regional, evitando uma janela de placar velho. KV foi descartado porque sua consistência eventual pode preservar valores velhos. O código prepara bindings, mas **não cria bucket, Durable Object ou qualquer recurso Cloudflare**. Antes de uma publicação futura, o bucket R2 `torneio-vsj-cache` precisará existir.
+
+| Escrita | Páginas públicas invalidadas |
+| --- | --- |
+| Inscrição e adicionar/editar/remover jogador | `/` |
+| Confirmar sorteio | `/`, `/times`, `/jogos`, `/jogos/[id]`, `/classificacao`, `/artilharia`, `/premiacao` |
+| Editar nome/cor de time | `/times`, `/jogos`, `/jogos/[id]`, `/classificacao`, `/artilharia`, `/premiacao` |
+| Gerar/adicionar/remover jogo | `/jogos`, `/jogos/[id]`, `/classificacao`, `/artilharia`, `/premiacao` |
+| Reordenar ou iniciar jogo; lançar/desfazer/remover gol | `/jogos`, `/jogos/[id]` |
+| Encerrar jogo | `/jogos`, `/jogos/[id]`, `/classificacao`, `/artilharia`, `/premiacao` |
+| Corrigir pênaltis | `/jogos`, `/jogos/[id]`, `/premiacao` |
+| Escolher goleiro | `/artilharia`, `/premiacao` |
+
+As rotas `/admin` são dinâmicas. A tela `/admin/jogos/[id]` agora faz 5 consultas em vez de 6: busca apenas os dois times e seus elencos, junta os nomes dos artilheiros aos gols no SQL e seleciona apenas colunas usadas. O cálculo do placar passou a agregar gols no Postgres dentro da mesma transação com lock da partida.
+
+Pelos [limites oficiais do Workers](https://developers.cloudflare.com/workers/platform/limits/), o plano Free oferece 100 mil requisições/dia e 10 ms de CPU por invocação. O [R2 Standard gratuito](https://developers.cloudflare.com/r2/pricing/) inclui 10 GB-mês, 1 milhão de operações classe A/mês e 10 milhões classe B/mês. O [Durable Objects SQLite gratuito](https://developers.cloudflare.com/durable-objects/platform/pricing/) inclui 100 mil requisições/dia, 5 milhões de linhas lidas/dia, 100 mil linhas escritas/dia e 5 GB de dados. Para um dia de 10 mil visitas públicas e 100 alterações, a ordem de grandeza é **10 mil leituras R2 e de índice, centenas de escritas e menos de alguns MB armazenados**, muito abaixo desses limites, embora cada navegação Next possa gerar mais de uma operação. [OpenNext recomenda R2 e desaconselha KV para invalidação](https://opennext.js.org/cloudflare/caching/).
+
+Validação final: `pnpm build` passou; `pnpm build:worker` passou com a URL de uma branch Neon descartável injetada apenas no processo; `pnpm lint` passou; `pnpm test` passou (23/23); `E2E_NEON=1 pnpm test:e2e` passou (5/5); `E2E_NEON=1 E2E_WORKER_CACHE=1 pnpm test:e2e` passou (1/1). Nenhuma branch descartável foi mantida. `git diff --check` passou. Não houve deploy, recurso criado na Cloudflare ou commit.
+
+Não verificado sem deploy real: `cpuTimeMs` e `exceededCpu` da Cloudflare, comportamento do R2/DO entre localidades, pool remoto do Hyperdrive, CPU das Server Actions e capacidade sob tráfego simultâneo. O adaptador oficial do tag cache retorna “não invalidado” se a leitura do Durable Object falhar; o teste prova frescor quando o índice está disponível, mas **não garante frescor durante uma falha desse índice**. Esse caso precisa de uma estratégia que falhe sem servir cache antigo antes de produção se o requisito de nunca mostrar placar velho inclui indisponibilidade parcial da Cloudflare.
+
+`git status --short` ao entregar:
+
+```text
+ M docs/cloudflare-cpu.md
+ M open-next.config.ts
+ M playwright.config.ts
+ M scripts/profile-neon.mjs
+ M scripts/run-e2e.mjs
+ M src/app/actions.ts
+ M src/app/admin/jogos/[id]/page.tsx
+ M src/app/artilharia/page.tsx
+ M src/app/classificacao/page.tsx
+ M src/app/jogos/[id]/page.tsx
+ M src/app/jogos/match-card.tsx
+ M src/app/jogos/page.tsx
+ M src/app/page.tsx
+ M src/app/premiacao/page.tsx
+ M src/app/times/page.tsx
+ M wrangler.jsonc
+?? e2e/cache.spec.ts
+?? scripts/seed-profile.mjs
+```

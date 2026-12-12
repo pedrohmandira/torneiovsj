@@ -14,7 +14,7 @@ const payload = `v1.${Date.now() + 3600_000}`;
 const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(process.env.ADMIN_PASSWORD), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
 const signature = Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload))), b => b.toString(16).padStart(2, '0')).join('');
 const cookie = `vsj_admin=${payload}.${signature}`;
-const worker = spawn('pnpm', ['exec', 'wrangler', 'dev', '--local', '--port', '8787', '--inspector-port', '9229'], {
+const worker = spawn('pnpm', ['exec', 'wrangler', 'dev', '--local', '--port', '8787', '--inspector-port', '9229', '--var', `ADMIN_PASSWORD:${process.env.ADMIN_PASSWORD}`], {
   env: { ...process.env, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: connectionString },
   stdio: ['ignore', 'pipe', 'pipe'], detached: true,
 });
@@ -42,7 +42,7 @@ try {
   });
   await command('Profiler.enable');
   await command('Profiler.setSamplingInterval', { interval: 100 });
-  const routes = ['/', '/classificacao', '/artilharia', '/premiacao', '/jogos', `/admin/jogos/${match.id}`];
+  const routes = ['/', '/times', '/classificacao', '/artilharia', '/premiacao', '/jogos', `/jogos/${match.id}`, `/admin/jogos/${match.id}`];
   for (const route of routes) {
     const results = [];
     for (let i = 0; i < 12; i++) {

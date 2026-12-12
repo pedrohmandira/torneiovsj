@@ -5,7 +5,7 @@ import { amount } from "@/lib/format";
 import { finalDecision } from "@/lib/awards";
 import { loadResults } from "../classificacao/data";
 
-export const dynamic = "force-dynamic";
+export const dynamic = "force-static";
 export default async function AwardsPage() {
   let data: Awaited<ReturnType<typeof loadResults>> | null = null;
   try { data = await loadResults(); } catch { /* indisponível */ }

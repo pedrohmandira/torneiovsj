@@ -3,7 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { draws, players, teams, teamPlayers, tournaments } from "@/db/schema";
 import { COOKIE_NAME, requireAdmin } from "@/lib/auth";
@@ -112,7 +112,7 @@ export async function confirmDraw(data: FormData) {
       await tx.update(tournaments).set({ status: "times_sorteados" }).where(eq(tournaments.id, tournament.id));
     });
   } catch (e) { const known = e instanceof Error && ["O sorteio não pode mais ser alterado.", "Confirme que deseja apagar os times atuais.", "A lista de jogadores mudou. Gere uma nova prévia antes de confirmar."].includes(e.message); redirect(message("/admin/sorteio", known ? (e as Error).message : "Não foi possível sortear. Confira os jogadores e tente novamente.")); }
-  revalidatePath("/"); revalidatePath("/times"); revalidatePath("/admin/sorteio");
+  revalidatePath("/"); revalidatePath("/times"); gamePaths(); revalidatePath("/admin/sorteio");
   redirect("/admin/sorteio?ok=Times%20sorteados");
 }
 export async function updateTeam(data: FormData) {
@@ -123,7 +123,7 @@ export async function updateTeam(data: FormData) {
   if (tournament.status !== "times_sorteados") redirect(message("/admin/sorteio", "Os times só podem ser editados antes do torneio começar."));
   try { await getDb().update(teams).set({ name, color }).where(and(eq(teams.id, value(data, "id")), eq(teams.tournamentId, tournament.id))); }
   catch (e) { redirect(message("/admin/sorteio", duplicate(e) ? "Já existe um time com esse nome. Escolha outro." : "Não foi possível salvar o time. Tente novamente.")); }
-  revalidatePath("/times"); revalidatePath("/admin/sorteio"); redirect("/admin/sorteio?ok=Time%20atualizado");
+  revalidatePath("/times"); gamePaths(); revalidatePath("/admin/sorteio"); redirect("/admin/sorteio?ok=Time%20atualizado");
 }
 
 // Partidas: todas as mudanças passam pela sessão de admin e por uma transação.
@@ -133,16 +133,20 @@ import { roundRobin } from "@/lib/schedule";
 
 const gameMessage = (id: string, text: string) => message(id ? `/admin/jogos/${id}` : "/admin/jogos", text);
 function gameError(error: unknown) { return error instanceof Error && !error.message.startsWith("Failed query:") ? error.message : "Não foi possível salvar. Tente de novo."; }
-function gamePaths(id?: string) { revalidatePath("/jogos"); revalidatePath("/admin/jogos"); if (id) { revalidatePath(`/jogos/${id}`); revalidatePath(`/admin/jogos/${id}`); } revalidatePath("/classificacao"); revalidatePath("/artilharia"); revalidatePath("/premiacao"); }
+function scorePaths(id?: string) { revalidatePath("/jogos"); if (id) revalidatePath(`/jogos/${id}`); else revalidatePath("/jogos/[id]", "page"); }
+function resultPaths() { revalidatePath("/classificacao"); revalidatePath("/artilharia"); revalidatePath("/premiacao"); }
+function gamePaths(id?: string) { scorePaths(id); resultPaths(); }
 async function lockedMatch(tx: Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0], id: string) {
   const [match] = await tx.select().from(matches).where(and(eq(matches.id, id), eq(matches.tournamentId, TOURNAMENT_ID))).for("update");
   if (!match) throw new Error("Partida não encontrada. Volte à lista de jogos.");
   return match;
 }
 async function syncScore(tx: Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0], id: string, homeTeamId: string, awayTeamId: string) {
-  const recorded = await tx.select({ teamId: goals.teamId, isOwnGoal: goals.isOwnGoal }).from(goals).where(eq(goals.matchId, id));
-  const homeScore = recorded.filter(g => (g.teamId === homeTeamId) !== g.isOwnGoal).length;
-  const awayScore = recorded.filter(g => (g.teamId === awayTeamId) !== g.isOwnGoal).length;
+  const [score] = await tx.select({
+    homeScore: sql<number>`coalesce(sum(case when (${goals.teamId} = ${homeTeamId}) <> ${goals.isOwnGoal} then 1 else 0 end), 0)::int`,
+    awayScore: sql<number>`coalesce(sum(case when (${goals.teamId} = ${awayTeamId}) <> ${goals.isOwnGoal} then 1 else 0 end), 0)::int`,
+  }).from(goals).where(eq(goals.matchId, id));
+  const { homeScore, awayScore } = score;
   await tx.update(matches).set({ homeScore, awayScore }).where(eq(matches.id, id));
 }
 
@@ -202,7 +206,7 @@ export async function moveGame(data: FormData) {
     [all[index], all[target]] = [all[target], all[index]];
     for (let i = 0; i < all.length; i++) await tx.update(matches).set({ order: i + 1 }).where(eq(matches.id, all[i].id));
   }); } catch(e) { redirect(gameMessage("", gameError(e))); }
-  gamePaths(); redirect("/admin/jogos");
+  scorePaths(); redirect("/admin/jogos");
 }
 
 export async function setGameStatus(data: FormData) {
@@ -216,7 +220,8 @@ export async function setGameStatus(data: FormData) {
     if (next === "encerrada" && match.stage !== "grupo" && match.homeScore === match.awayScore && penalties.homePenalties === null) throw new Error("Registre a disputa de pênaltis para encerrar este jogo empatado.");
     await tx.update(matches).set({ status: next as "em_andamento" | "encerrada", ...penalties }).where(eq(matches.id, id));
   }); } catch(e) { redirect(gameMessage(id, gameError(e))); }
-  gamePaths(id); redirect(`/admin/jogos/${id}?ok=Partida%20atualizada`);
+  if (next === "encerrada") gamePaths(id); else scorePaths(id);
+  redirect(`/admin/jogos/${id}?ok=Partida%20atualizada`);
 }
 
 function penaltyInput(data: FormData, match: { stage: string; homeScore: number; awayScore: number }) {
@@ -239,7 +244,7 @@ export async function correctGamePenalties(data: FormData) {
     if (match.stage !== "grupo" && match.homeScore === match.awayScore && penalties.homePenalties === null) throw new Error("Registre os pênaltis para definir quem passou.");
     await tx.update(matches).set(penalties).where(eq(matches.id, id));
   }); } catch(e) { redirect(gameMessage(id, gameError(e))); }
-  gamePaths(id); redirect(`/admin/jogos/${id}?ok=P%C3%AAnaltis%20corrigidos`);
+  scorePaths(id); revalidatePath("/premiacao"); redirect(`/admin/jogos/${id}?ok=P%C3%AAnaltis%20corrigidos`);
 }
 
 export async function addGoal(data: FormData) {
@@ -258,7 +263,7 @@ export async function addGoal(data: FormData) {
     await tx.insert(goals).values({ matchId: id, teamId: scorerTeam, playerId, minute, isOwnGoal: own });
     await syncScore(tx, id, match.homeTeamId, match.awayTeamId);
   }); } catch(e) { redirect(gameMessage(id, gameError(e))); }
-  gamePaths(id); redirect(`/admin/jogos/${id}?ok=Gol%20lan%C3%A7ado`);
+  scorePaths(id); redirect(`/admin/jogos/${id}?ok=Gol%20lan%C3%A7ado`);
 }
 
 export async function removeGoal(data: FormData) {
@@ -271,7 +276,7 @@ export async function removeGoal(data: FormData) {
     await tx.delete(goals).where(eq(goals.id, goalId));
     await syncScore(tx, id, match.homeTeamId, match.awayTeamId);
   }); } catch(e) { redirect(gameMessage(id, gameError(e))); }
-  gamePaths(id); redirect(`/admin/jogos/${id}?ok=Gol%20desfeito`);
+  scorePaths(id); redirect(`/admin/jogos/${id}?ok=Gol%20desfeito`);
 }
 
 export async function setGameGoalkeeper(data: FormData) {
@@ -285,5 +290,5 @@ export async function setGameGoalkeeper(data: FormData) {
       await tx.insert(matchGoalkeepers).values({ matchId: id, teamId, playerId }).onConflictDoUpdate({ target: [matchGoalkeepers.matchId, matchGoalkeepers.teamId], set: { playerId } });
     } else await tx.delete(matchGoalkeepers).where(and(eq(matchGoalkeepers.matchId, id), eq(matchGoalkeepers.teamId, teamId)));
   }); } catch(e) { redirect(gameMessage(id, gameError(e))); }
-  gamePaths(id); redirect(`/admin/jogos/${id}?ok=Goleiro%20salvo`);
+  revalidatePath("/artilharia"); revalidatePath("/premiacao"); redirect(`/admin/jogos/${id}?ok=Goleiro%20salvo`);
 }

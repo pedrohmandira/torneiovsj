@@ -6,7 +6,7 @@ export type Team = typeof teams.$inferSelect;
 export const stageName = { grupo: "Fase de grupos", semifinal: "Semifinal", final: "Final", terceiro_lugar: "Terceiro lugar" };
 export const statusName = { agendada: "A acontecer", em_andamento: "Rolando agora", encerrada: "Encerrada" };
 
-export function Score({ game }: { game: Game }) {
+export function Score({ game }: { game: Pick<Game, "homeScore" | "awayScore" | "homePenalties" | "awayPenalties"> }) {
   const penalties = game.homePenalties !== null && game.awayPenalties !== null;
   return <><span>{game.homeScore} × {game.awayScore}</span>{penalties && <small className="muted text-sm font-normal"> ({game.homePenalties} × {game.awayPenalties} nos pênaltis)</small>}</>;
 }
