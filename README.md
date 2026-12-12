@@ -41,45 +41,35 @@ O schema está em `src/db/schema.ts`. Depois de uma alteração, use `pnpm db:ge
 
 As telas de administração gerenciam partidas, gols e goleiros por partida. Gols contra são marcados em `is_own_goal` e excluídos da artilharia.
 
-## Publicar no Cloudflare Workers com Neon
+## Publicar na Vercel com Neon
 
-O aplicativo usa o adaptador OpenNext para rodar o Next.js no Workers. O Hyperdrive é uma conexão com pool para um Postgres externo; ele **não** cria o banco. O plano gratuito do Workers limita cada requisição a 10 ms de CPU. As medições locais em `docs/cloudflare-cpu.md` mostram que algumas rotas chegam ou ultrapassam esse limite: acompanhe os erros `exceededCpu` depois de publicar e considere o plano pago se ocorrerem. O plano gratuito do Hyperdrive permite até 100.000 consultas por dia.
+O caminho oficial é **Vercel Hobby + Neon Postgres**. Next.js roda nativamente na Vercel: a publicação usa `pnpm build`, sem OpenNext, Hyperdrive, R2 ou Durable Object. O cache incremental do Next.js e as invalidações após cada escrita continuam ativos; veja o mapa em [`docs/cloudflare-cpu.md`](docs/cloudflare-cpu.md#fase-10-páginas-públicas-em-cache-invalidação-por-escrita). Os arquivos de Cloudflare permanecem no repositório apenas como alternativa histórica; `build:worker`, `preview` e `deploy` **não** publicam na Vercel. Não os use para esta publicação.
 
-1. Crie contas no [Neon](https://console.neon.tech/) e no [Cloudflare](https://dash.cloudflare.com/). No Neon, crie um projeto e um banco Postgres. Em **Connection Details**, selecione o banco e a role, **desmarque Connection pooling** e copie a URL de conexão direta com SSL. Guarde a URL em local seguro. O Hyperdrive fará o pooling. Instale Node.js 22 e pnpm 11 no computador de publicação e execute `pnpm install` neste diretório.
-2. Entre na Cloudflare pelo terminal com `pnpm exec wrangler login`. No terminal, carregue a URL do Neon sem gravá-la no repositório:
-
-   ```sh
-   read -s 'NEON_DATABASE_URL?Cole a URL direta do Neon: '
-   echo
-   export NEON_DATABASE_URL
-   ```
-
-3. Crie o Hyperdrive apontando para o Neon, com **cache de consultas desligado**. Isso é necessário porque o Hyperdrive não invalida SELECTs em cache depois de um gol ou outra escrita:
+1. Instale Node.js 22 e pnpm 11, execute `pnpm install` no diretório do projeto e crie uma conta gratuita [Vercel Hobby](https://vercel.com/signup). Use a conta pessoal: [o plano Hobby não conecta repositórios de organizações Git](https://vercel.com/docs/limits). Tenha acesso ao projeto Neon já existente e à branch **`production`**.
+2. **Antes de publicar**, aplique as migrations na branch `production` do Neon. Instale/autentique a [CLI do Neon](https://neon.com/docs/reference/neon-cli), confira que está no projeto correto e execute:
 
    ```sh
-   pnpm exec wrangler hyperdrive create torneio-vsj --connection-string="$NEON_DATABASE_URL" --caching-disabled
+   neon auth
+   DATABASE_URL="$(neon connection-string production --project-id autumn-pond-21681417)" pnpm db:migrate
    ```
 
-   Copie o `id` exibido e substitua `REPLACE_WITH_HYPERDRIVE_ID` em `wrangler.jsonc`. Se a configuração já existir e o cache estiver ativo, use `pnpm exec wrangler hyperdrive update ID --caching-disabled`.
-4. Aplique as migrations no banco do Neon antes de publicar:
+   O comando `neon connection-string` sem `--pooled` obtém a conexão **direta**, indicada para migrations. Ele a passa apenas ao processo de migração, sem gravá-la no Git. Não rode `db:generate`: o SQL já está em `drizzle/`. A aplicação, ao contrário, usa a URL **pooled** (host com `-pooler`) do Neon.
+3. No [console do Neon](https://console.neon.tech/), abra **Connect**, escolha a branch `production`, banco e role, **ative Connection pooling** e copie a URL. Na Vercel, escolha **Add New → Project**, conecte a conta GitHub/GitLab/Bitbucket e importe este repositório. Confirme **Next.js** como framework e a raiz do projeto. **Antes de clicar Deploy**, adicione em **Environment Variables**, com escopo **Production**, `DATABASE_URL` (a URL pooled copiada) e `ADMIN_PASSWORD` (senha longa, aleatória e exclusiva). O botão Deploy cria o primeiro deploy; cada push posterior na branch de produção do Git cria outro.
+4. A região já está definida em [`vercel.json`](vercel.json) como **`gru1` (São Paulo)** para todas as Functions. O Neon deste projeto também está em São Paulo, então manter ambos na mesma cidade evita a ida de cada consulta aos EUA. A Vercel oferece `gru1` no Hobby; o Hobby usa **uma** região. Se preferir configurar pelo painel, vá a **Project → Settings → Functions → Function Regions**. A configuração em `vercel.json` prevalece sobre a escolha no painel. O padrão sem configuração seria `iad1` (Washington, D.C.), com maior latência até o banco.
+5. Após o deploy, abra a URL `*.vercel.app` exibida pela Vercel. Confira `/`, `/jogos`, `/classificacao` e `/admin/entrar`; entre com `ADMIN_PASSWORD` e verifique uma partida. Alterações em variáveis de ambiente só valem após novo deploy.
 
-   ```sh
-   DATABASE_URL="$NEON_DATABASE_URL" pnpm db:migrate
-   unset NEON_DATABASE_URL
-   ```
+**Alternativa pela CLI, sem conectar o Git:** depois das etapas 1 e 2, instale a CLI e faça login. `vercel link` cria ou vincula o projeto sem publicá-lo. No projeto vinculado, adicione as duas variáveis de Production quando o prompt pedir seus valores; use a mesma URL pooled do passo 3. Então publique:
 
-   Não rode `db:generate` no deploy. As migrations já estão versionadas.
-5. Publique com `pnpm deploy`. O primeiro deploy cria o Worker `torneio-vila-sao-joao`. Em seguida, defina a senha de administração como **secret do Worker**:
+```sh
+npm install -g vercel
+vercel login
+vercel link
+vercel env add DATABASE_URL production
+vercel env add ADMIN_PASSWORD production
+vercel --prod
+```
 
-   ```sh
-   pnpm exec wrangler secret put ADMIN_PASSWORD
-   ```
-
-   O comando pedirá a senha sem mostrá-la. Use uma senha longa, exclusiva e aleatória. O secret é lido em tempo de execução; não configure `DATABASE_URL` no Worker, pois a conexão de produção vem da binding `HYPERDRIVE`. Após definir o secret, teste a página inicial, uma inscrição e `/admin/entrar` no endereço exibido pelo deploy.
-
-Para experimentar o runtime de Workers **sem publicar**, mantenha o Postgres local ligado, aplique `pnpm db:migrate`, defina `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE` com sua URL local (com usuário e senha, se necessário) e execute `pnpm preview`. Exemplo: `export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE='postgresql://usuario:senha@localhost:5432/torneio_vsj'`. Nesse modo a binding conecta diretamente ao banco local, sem o pool ou cache real do Hyperdrive. `pnpm dev` continua usando `DATABASE_URL` de `.env.local` no Next.js tradicional.
-
-Fontes: [OpenNext](https://opennext.js.org/cloudflare/get-started), [Hyperdrive com Neon](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/postgres-database-providers/neon/), [cache do Hyperdrive](https://developers.cloudflare.com/hyperdrive/concepts/query-caching/) e [limites do Workers](https://developers.cloudflare.com/workers/platform/limits/).
+Não cole senhas ou URLs em argumentos de comando, arquivos versionados ou conversas. A Vercel detecta Next.js e usa o build nativo. O [Neon recomenda](https://neon.com/docs/guides/serverless-connection-pooling) URL pooled para tráfego serverless e URL direta para migrations; o cliente Postgres usa no máximo 2 conexões por instância Vercel, timeout ocioso de 10 s e `prepare: false`. A [Vercel recomenda](https://vercel.com/docs/functions/configuring-functions/region) executar a Function perto do banco; [a lista de regiões](https://vercel.com/docs/regions) inclui `gru1`.
 
 ## Verificação
 
@@ -103,4 +93,8 @@ O comando se conecta por padrão a `postgresql://localhost:5432/postgres` para c
 
 Com o Neon CLI autenticado e `.env.local` preenchido, execute `E2E_NEON=1 pnpm test:e2e`. O executor cria uma branch Neon temporária a partir de `production`, usa a URL pooled dessa branch para a aplicação e os testes, e remove a branch ao terminar, inclusive após falha. As operações de `TRUNCATE` dos testes ficam restritas a essa branch. A branch `production` nunca é truncada. A opção `E2E_SPEC=scripts/simulation.spec.ts` roda a simulação completa da interface em uma branch igualmente temporária: `E2E_NEON=1 E2E_SPEC=scripts/simulation.spec.ts pnpm test:e2e`.
 
-Para medir o runtime de Workers com dados da simulação, rode a simulação com `E2E_KEEP_BRANCH=1`, anote apenas o **nome** da branch criado pelo executor e execute `node scripts/profile-neon.mjs <nome-da-branch>`. Depois, remova a branch com `neon branches delete <nome-da-branch> --project-id autumn-pond-21681417`. A opção de manter a branch serve somente para esta medição temporária. O perfil usa `wrangler dev` e a binding local do Hyperdrive apontando para essa branch, sem deploy.
+Para medir o runtime de Workers (alternativa histórica) com dados da simulação, rode a simulação com `E2E_KEEP_BRANCH=1`, anote apenas o **nome** da branch criado pelo executor e execute `node scripts/profile-neon.mjs <nome-da-branch>`. Depois, remova a branch com `neon branches delete <nome-da-branch> --project-id autumn-pond-21681417`. A opção de manter a branch serve somente para esta medição temporária. O perfil usa `wrangler dev` e a binding local do Hyperdrive apontando para essa branch, sem deploy.
+
+### Frescor do cache no alvo Vercel
+
+`E2E_NEON=1 E2E_VERCEL_CACHE=1 pnpm test:e2e` cria uma branch Neon descartável, faz `pnpm build` e `next start` com a configuração Vercel, aquece placar e classificação, lança um gol no admin e exige **1×0 na visita pública seguinte**. Após encerrar a partida, exige **1 gol pró na classificação na visita seguinte**. A branch temporária é removida no fim. Não precisa de conta Vercel nem de recursos Cloudflare para essa prova local.

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('o gol invalida o placar público e a classificação no Worker', async ({ page, browser }) => {
+test('o gol invalida o placar público e a classificação no cache incremental', async ({ page, browser }) => {
   const id = process.env.E2E_GAME_ID!;
   const publicView = await browser.newContext();
   const visitor = await publicView.newPage();

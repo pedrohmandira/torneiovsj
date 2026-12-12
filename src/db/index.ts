@@ -4,8 +4,12 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import * as schema from "./schema";
 let localClient: ReturnType<typeof postgres> | undefined;
 export function getDb() {
-  if (process.env.NODE_ENV === "development" && process.env.DATABASE_URL) {
-    localClient ??= postgres(process.env.DATABASE_URL, { max: 5, prepare: false });
+  if ((process.env.NODE_ENV === "development" || process.env.VERCEL) && process.env.DATABASE_URL) {
+    localClient ??= postgres(process.env.DATABASE_URL, {
+      max: process.env.VERCEL ? 2 : 5,
+      idle_timeout: process.env.VERCEL ? 10 : undefined,
+      prepare: false,
+    });
     return drizzle(localClient, { schema });
   }
   let connectionString: string | undefined;
@@ -19,6 +23,6 @@ export function getDb() {
     return drizzle(postgres(connectionString, { max: 5, fetch_types: false }), { schema });
   }
   if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL não configurada");
-  localClient ??= postgres(process.env.DATABASE_URL, { max: 5, prepare: false });
+  localClient ??= postgres(process.env.DATABASE_URL, { max: 2, idle_timeout: 10, prepare: false });
   return drizzle(localClient, { schema });
 }

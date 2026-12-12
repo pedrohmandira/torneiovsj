@@ -10,6 +10,7 @@ import { config } from 'dotenv';
 if (process.env.E2E_NEON === '1') config({ path: '.env.local' });
 const neonMode = process.env.E2E_NEON === '1';
 const workerCacheMode = process.env.E2E_WORKER_CACHE === '1';
+const vercelCacheMode = process.env.E2E_VERCEL_CACHE === '1';
 const branchName = `e2e-${randomUUID().replaceAll('-', '').slice(0, 16)}`;
 const maintenanceUrl = neonMode ? null : new URL(process.env.E2E_PG_URL || 'postgresql://localhost:5432/postgres');
 const dbName = `torneio_vsj_e2e_${randomUUID().replaceAll('-', '')}`;
@@ -20,9 +21,9 @@ const admin = maintenanceUrl ? postgres(maintenanceUrl.href, { max: 1 }) : null;
 let app;
 let appDir;
 
-function run(command, args, extraEnv = env) {
+function run(command, args, extraEnv = env, cwd) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { stdio: 'inherit', env: extraEnv });
+    const child = spawn(command, args, { stdio: 'inherit', env: extraEnv, cwd });
     child.on('error', reject);
     child.on('exit', code => code === 0 ? resolve() : reject(new Error(`${command} ${args.join(' ')} exited ${code}`)));
   });
@@ -63,7 +64,7 @@ try {
     branchCreated = true;
     env.DATABASE_URL = await capture('neon', ['connection-string', branchName, '--project-id', 'autumn-pond-21681417', '--pooled']);
     console.log(`Created disposable Neon branch ${branchName}`);
-    if (workerCacheMode) {
+    if (workerCacheMode || vercelCacheMode) {
       const seedDb = postgres(env.DATABASE_URL, { max: 1 });
       const tournamentId = '00000000-0000-4000-8000-000000000001';
       await seedDb`TRUNCATE players, teams CASCADE`;
@@ -92,15 +93,17 @@ try {
     return !name.startsWith('.env') && !['.git', '.next', '.open-next', '.wrangler', 'node_modules', 'test-results'].includes(name);
   } });
   await symlink(resolve('node_modules'), join(appDir, 'node_modules'), 'dir');
+  if (vercelCacheMode) await run('pnpm', ['build'], { ...env, VERCEL: '1' }, appDir);
   }
   app = workerCacheMode
     ? spawn('pnpm', ['exec', 'wrangler', 'dev', '--local', '--port', String(port), '--var', `ADMIN_PASSWORD:${env.ADMIN_PASSWORD}`], { env: { ...env, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: env.DATABASE_URL }, stdio: ['ignore', 'pipe', 'pipe'], detached: true })
-    : spawn(process.execPath, [resolve('node_modules/next/dist/bin/next'), 'dev', '-p', String(port), '-H', '127.0.0.1'], {
-        cwd: appDir, env: { ...env, PORT: String(port) }, stdio: 'inherit', detached: true,
+    : spawn(process.execPath, [resolve('node_modules/next/dist/bin/next'), vercelCacheMode ? 'start' : 'dev', '-p', String(port), '-H', '127.0.0.1'], {
+        cwd: appDir, env: { ...env, PORT: String(port), ...(vercelCacheMode ? { VERCEL: '1' } : {}) }, stdio: 'inherit', detached: true,
       });
   if (workerCacheMode) { app.stdout.resume(); app.stderr.resume(); }
   await ready(`http://127.0.0.1:${port}`);
-  await run('pnpm', ['exec', 'playwright', 'test', ...(workerCacheMode ? ['e2e/cache.spec.ts'] : process.env.E2E_SPEC ? [process.env.E2E_SPEC] : [])], { ...env, E2E_BASE_URL: baseUrl });
+  await run('pnpm', ['exec', 'playwright', 'test', ...(workerCacheMode || vercelCacheMode ? ['e2e/cache.spec.ts'] : process.env.E2E_SPEC ? [process.env.E2E_SPEC] : [])], { ...env, E2E_BASE_URL: baseUrl });
+  if (vercelCacheMode) await run('node', ['scripts/profile-vercel.mjs', baseUrl], env);
 } catch (error) {
   failed = true;
   console.error(error);
