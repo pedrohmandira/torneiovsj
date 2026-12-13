@@ -15,6 +15,13 @@
       "when": 1797029611574,
       "tag": "0001_opposite_firestar",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797123099606,
+      "tag": "0002_massive_liz_osborn",
+      "breakpoints": true
     }
   ]
 }

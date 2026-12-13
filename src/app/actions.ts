@@ -9,6 +9,7 @@ import { draws, players, teams, teamPlayers, tournaments } from "@/db/schema";
 import { COOKIE_NAME, requireAdmin } from "@/lib/auth";
 import { makeToken } from "@/lib/auth-token";
 import { drawTeams, rosterSignature } from "@/lib/draw";
+import { groupSchedule, nextKnockoutRound } from "@/lib/groups";
 import { getTournament, TOURNAMENT_ID } from "@/lib/tournament";
 
 const message = (base: string, text: string) => `${base}?erro=${encodeURIComponent(text)}`;
@@ -75,6 +76,7 @@ export async function removePlayer(data: FormData) {
 export async function confirmDraw(data: FormData) {
   await requireAdmin();
   const count = Number(value(data, "count"));
+  const groupCount = Number(value(data, "groupCount"));
   const seed = value(data, "seed");
   if (!/^[a-f0-9-]{36}$/.test(seed)) redirect(message("/admin/sorteio", "Prévia inválida. Gere uma nova prévia."));
   try {
@@ -84,13 +86,13 @@ export async function confirmDraw(data: FormData) {
       if (tournament.status === "times_sorteados" && value(data, "replace") !== "sim") throw new Error("Confirme que deseja apagar os times atuais.");
       const roster = await tx.select().from(players).where(eq(players.tournamentId, tournament.id));
       if (rosterSignature(roster) !== value(data, "rosterSignature")) throw new Error("A lista de jogadores mudou. Gere uma nova prévia antes de confirmar.");
-      const result = drawTeams(roster, count, seed);
+      const result = drawTeams(roster, count, seed, groupCount);
       await tx.delete(teams).where(eq(teams.tournamentId, tournament.id));
       for (const team of result) {
-        const [created] = await tx.insert(teams).values({ tournamentId: tournament.id, name: team.name, color: team.color }).returning({ id: teams.id });
+        const [created] = await tx.insert(teams).values({ tournamentId: tournament.id, name: team.name, color: team.color, group: team.group }).returning({ id: teams.id });
         await tx.insert(teamPlayers).values(team.players.map(p => ({ teamId: created.id, playerId: p.id })));
       }
-      await tx.insert(draws).values({ tournamentId: tournament.id, seed });
+      await tx.insert(draws).values({ tournamentId: tournament.id, seed, groupCount });
       await tx.update(tournaments).set({ status: "times_sorteados" }).where(eq(tournaments.id, tournament.id));
     });
   } catch (e) { const known = e instanceof Error && ["O sorteio não pode mais ser alterado.", "Confirme que deseja apagar os times atuais.", "A lista de jogadores mudou. Gere uma nova prévia antes de confirmar."].includes(e.message); redirect(message("/admin/sorteio", known ? (e as Error).message : "Não foi possível sortear. Confira os jogadores e tente novamente.")); }
@@ -111,7 +113,6 @@ export async function updateTeam(data: FormData) {
 // Partidas: todas as mudanças passam pela sessão de admin e por uma transação.
 import { asc, desc, inArray } from "drizzle-orm";
 import { goals, matches, matchGoalkeepers } from "@/db/schema";
-import { roundRobin } from "@/lib/schedule";
 
 const gameMessage = (id: string, text: string) => message(id ? `/admin/jogos/${id}` : "/admin/jogos", text);
 function gameError(error: unknown) { return error instanceof Error && !error.message.startsWith("Failed query:") ? error.message : "Não foi possível salvar. Tente de novo."; }
@@ -140,27 +141,44 @@ export async function generateGames(data: FormData) {
       if (!tournament || !["times_sorteados", "em_andamento"].includes(tournament.status)) throw new Error("Sorteie os times antes de gerar os jogos.");
       const current = await tx.select({ id: matches.id }).from(matches).where(eq(matches.tournamentId, TOURNAMENT_ID));
       if (current.length && value(data, "replace") !== "sim") throw new Error("Marque a confirmação para apagar os jogos e todos os gols.");
-      const teamList = await tx.select({ id: teams.id }).from(teams).where(eq(teams.tournamentId, TOURNAMENT_ID)).orderBy(asc(teams.createdAt));
-      if (teamList.length < 2) throw new Error("É preciso ter pelo menos dois times sorteados.");
+      const teamList = await tx.select({ id: teams.id, name: teams.name, group: teams.group }).from(teams).where(eq(teams.tournamentId, TOURNAMENT_ID)).orderBy(asc(teams.createdAt));
+      if (teamList.length < 3 || teamList.some(team => !team.group)) throw new Error("Sorteie pelo menos três times com grupos definidos.");
       await tx.delete(matches).where(eq(matches.tournamentId, TOURNAMENT_ID));
-      await tx.insert(matches).values(roundRobin(teamList.map(t => t.id)).map(m => ({ ...m, tournamentId: TOURNAMENT_ID, stage: "grupo" as const })));
+      await tx.insert(matches).values(groupSchedule(teamList).map(m => ({ ...m, tournamentId: TOURNAMENT_ID })));
       await tx.update(tournaments).set({ status: "em_andamento" }).where(eq(tournaments.id, TOURNAMENT_ID));
     });
   } catch (e) { redirect(gameMessage("", gameError(e))); }
   gamePaths(); redirect("/admin/jogos?ok=Tabela%20gerada");
 }
 
+export async function generateKnockout() {
+  await requireAdmin();
+  try { await getDb().transaction(async tx => {
+    const [tournament] = await tx.select().from(tournaments).where(eq(tournaments.id, TOURNAMENT_ID)).for("update");
+    if (!tournament || tournament.status !== "em_andamento") throw new Error("Gere e encerre os jogos de grupo primeiro.");
+    const [teamList, gameList] = await Promise.all([
+      tx.select({ id: teams.id, name: teams.name, group: teams.group }).from(teams).where(eq(teams.tournamentId, TOURNAMENT_ID)),
+      tx.select().from(matches).where(eq(matches.tournamentId, TOURNAMENT_ID)).orderBy(asc(matches.order)),
+    ]);
+    const goalList = gameList.length ? await tx.select({ matchId: goals.matchId, teamId: goals.teamId, playerId: goals.playerId, isOwnGoal: goals.isOwnGoal }).from(goals).where(inArray(goals.matchId, gameList.map(game => game.id))) : [];
+    const next = nextKnockoutRound(teamList, gameList, goalList);
+    const start = Math.max(0, ...gameList.map(game => game.order));
+    await tx.insert(matches).values(next.map((game, i) => ({ ...game, tournamentId: TOURNAMENT_ID, order: start + i + 1, round: i + 1 })));
+  }); } catch(e) { redirect(gameMessage("", gameError(e))); }
+  gamePaths(); redirect("/admin/jogos?ok=Jogos%20decisivos%20gerados");
+}
+
 export async function addGame(data: FormData) {
   await requireAdmin();
   const stage = value(data, "stage"); const home = value(data, "homeTeamId"), away = value(data, "awayTeamId");
-  if (!["grupo", "semifinal", "final", "terceiro_lugar"].includes(stage) || !home || !away || home === away) redirect(gameMessage("", "Escolha dois times diferentes e uma fase."));
+  if (stage !== "grupo" || !home || !away || home === away) redirect(gameMessage("", "Para jogos decisivos, use Gerar próxima fase. Escolha dois times do mesmo grupo."));
   try { await getDb().transaction(async tx => {
     const [tournament] = await tx.select().from(tournaments).where(eq(tournaments.id, TOURNAMENT_ID)).for("update");
     if (!tournament || tournament.status !== "em_andamento") throw new Error("Gere a tabela de jogos primeiro.");
-    const valid = await tx.select({ id: teams.id }).from(teams).where(and(eq(teams.tournamentId, TOURNAMENT_ID), inArray(teams.id, [home, away])));
-    if (valid.length !== 2) throw new Error("Escolha times deste torneio.");
+    const valid = await tx.select({ id: teams.id, group: teams.group }).from(teams).where(and(eq(teams.tournamentId, TOURNAMENT_ID), inArray(teams.id, [home, away])));
+    if (valid.length !== 2 || !valid[0].group || valid[0].group !== valid[1].group) throw new Error("Escolha dois times do mesmo grupo.");
     const all = await tx.select({ order: matches.order }).from(matches).where(eq(matches.tournamentId, TOURNAMENT_ID)).orderBy(desc(matches.order)).limit(1);
-    await tx.insert(matches).values({ tournamentId: TOURNAMENT_ID, stage: stage as "grupo" | "semifinal" | "final" | "terceiro_lugar", homeTeamId: home, awayTeamId: away, order: (all[0]?.order ?? 0) + 1 });
+    await tx.insert(matches).values({ tournamentId: TOURNAMENT_ID, stage: "grupo", group: valid[0].group, homeTeamId: home, awayTeamId: away, order: (all[0]?.order ?? 0) + 1 });
   }); } catch(e) { redirect(gameMessage("", gameError(e))); }
   gamePaths(); redirect("/admin/jogos?ok=Partida%20adicionada");
 }

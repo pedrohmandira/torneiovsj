@@ -39,6 +39,7 @@
   .list small { @apply block; }
   .tag { @apply ml-2 inline-flex rounded bg-blue px-2 py-0.5 text-xs font-bold text-white; }
   .match-card { @apply block min-h-28 w-full rounded-xl border border-line bg-raised p-5 no-underline hover:border-eagle; }
+  .game-jump { @apply grid grid-cols-2 gap-2 sm:grid-cols-4; }
   .match-live { @apply border-red; }
   .match-meta, .match-status { @apply block text-sm font-bold; }
   .match-status { @apply mt-3 text-eagle; }

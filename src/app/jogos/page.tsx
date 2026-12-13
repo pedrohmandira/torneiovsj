@@ -1,4 +1,5 @@
 import { asc, eq } from "drizzle-orm";
+import Link from "next/link";
 import { getDb } from "@/db";
 import { matches, teams } from "@/db/schema";
 import { getTournament } from "@/lib/tournament";
@@ -13,6 +14,16 @@ export default async function GamesPage() {
   const live = games.filter(g => g.status === "em_andamento");
   const rest = games.filter(g => g.status !== "em_andamento");
   const groups = new Map<string, Game[]>();
-  for (const game of rest) { const key = game.stage === "grupo" ? `Rodada ${game.round}` : stageName[game.stage]; groups.set(key, [...(groups.get(key) ?? []), game]); }
-  return <><SiteHeader /><main className="wrap"><PageTitle eyebrow="Torneio da vila" title="Jogos">Veja o placar e acompanhe quem fez os gols.</PageTitle>{unavailable ? <Notice type="error">Não foi possível carregar os jogos. Atualize a página em instantes.</Notice> : games.length === 0 ? <Notice>A tabela de jogos ainda não foi montada. Volte aqui depois do sorteio.</Notice> : <>{live.length > 0 && <section className="section"><h2>Rolando agora</h2><div className="stack">{live.map(g => <MatchCard key={g.id} game={g} home={team(g.homeTeamId)} away={team(g.awayTeamId)} />)}</div></section>}{[...groups].map(([label, list]) => <section className="section" key={label}><h2>{label}</h2><div className="stack">{list.map(g => <MatchCard key={g.id} game={g} home={team(g.homeTeamId)} away={team(g.awayTeamId)} />)}</div></section>)}</>}</main></>;
+  for (const game of rest.filter(g => g.stage === "grupo")) {
+    const name = game.group ?? "A";
+    groups.set(name, [...(groups.get(name) ?? []), game]);
+  }
+  const knockout = new Map<Game["stage"], Game[]>();
+  for (const game of rest.filter(g => g.stage !== "grupo")) knockout.set(game.stage, [...(knockout.get(game.stage) ?? []), game]);
+  return <><SiteHeader /><main className="wrap"><PageTitle eyebrow="Torneio da vila" title="Jogos">Veja o placar e acompanhe quem fez os gols.</PageTitle>{unavailable ? <Notice type="error">Não foi possível carregar os jogos. Atualize a página em instantes.</Notice> : games.length === 0 ? <Notice>A tabela de jogos ainda não foi montada. Volte aqui depois do sorteio.</Notice> : <>
+    {groups.size > 1 && <nav aria-label="Ir para um grupo" className="game-jump section">{[...groups.keys()].sort().map(name => <Link href={`#grupo-${name}`} key={name} className="button button-secondary">Grupo {name}</Link>)}</nav>}
+    {live.length > 0 && <section className="section"><h2>Rolando agora</h2><div className="stack">{live.map(g => <MatchCard key={g.id} game={g} home={team(g.homeTeamId)} away={team(g.awayTeamId)} hideStatus />)}</div></section>}
+    {[...groups].sort(([a], [b]) => a.localeCompare(b)).map(([name, list]) => <section className="section" id={`grupo-${name}`} key={name}><h2>Grupo {name}</h2><div className="stack">{list.map(g => <MatchCard key={g.id} game={g} home={team(g.homeTeamId)} away={team(g.awayTeamId)} sectionContext />)}</div></section>)}
+    {[...knockout].map(([stage, list]) => <section className="section" key={stage}><h2>{stageName[stage]}</h2><div className="stack">{list.map(g => <MatchCard key={g.id} game={g} home={team(g.homeTeamId)} away={team(g.awayTeamId)} sectionContext />)}</div></section>)}
+  </>}</main></>;
 }

@@ -64,6 +64,7 @@ try {
     branchCreated = true;
     env.DATABASE_URL = await capture('neon', ['connection-string', branchName, '--project-id', 'autumn-pond-21681417', '--pooled']);
     console.log(`Created disposable Neon branch ${branchName}`);
+    await run('pnpm', ['db:migrate'], env);
     if (workerCacheMode || vercelCacheMode) {
       const seedDb = postgres(env.DATABASE_URL, { max: 1 });
       const tournamentId = '00000000-0000-4000-8000-000000000001';
