@@ -1,58 +1,23 @@
 import Image from "next/image";
-import { amount } from "@/lib/format";
-import { eq, asc } from "drizzle-orm";
-import { getDb } from "@/db";
-import { players } from "@/db/schema";
-import { getTournament } from "@/lib/tournament";
-import { SiteHeader, Notice } from "@/components/ui";
+import { SiteHeader } from "@/components/ui";
 
 export const dynamic = "force-static";
 
-export default async function Home() {
-  let roster: { id: string; name: string; nickname: string | null }[] | null = null;
-
-  try {
-    const tournament = await getTournament();
-    roster = await getDb()
-      .select({ id: players.id, name: players.name, nickname: players.nickname })
-      .from(players)
-      .where(eq(players.tournamentId, tournament.id))
-      .orderBy(asc(players.name));
-  } catch {
-    /* A página continua útil sem banco configurado. */
-  }
-
+export default function Home() {
   return <>
     <SiteHeader />
-    <main className="wrap">
-      <section className="flex flex-col items-center border-b border-line pb-10 pt-2 text-center sm:pt-6">
-        <div className="w-56 rounded-full border border-line bg-white p-2 sm:w-72 md:w-80">
-          <Image
-            src="/marca/escudo.png"
-            alt="Escudo do Vila São João Futebol Clube"
-            width={512}
-            height={512}
-            priority
-            className="h-auto w-full rounded-full"
-          />
-        </div>
-        {/* ai-design-check-ignore-next-line use-shared-looks -- The home has a single brand heading; the project has no shared heading component. */}
-        <h1 className="mb-3 mt-5 max-w-3xl font-display text-4xl sm:text-5xl md:text-6xl">
-          Vila São João Futebol Clube
-        </h1>
-        <p className="mb-6 text-sm text-eagle sm:text-base">Domingo, 27 de dezembro, 9h</p>
-      </section>
-      <section className="section">
-        <div className="section-head">
-          <h2>Quem já entrou</h2>
-          {roster && <span className="count text-gold">{amount(roster.length, "inscrito", "inscritos")}</span>}
-        </div>
-        {roster === null
-          ? <Notice>A lista está indisponível no momento. Tente novamente mais tarde.</Notice>
-          : roster.length === 0
-            ? <p>Nenhum jogador cadastrado ainda.</p>
-            : <ul className="list">{roster.map(p => <li key={p.id}>{p.name}{p.nickname && <small>Também conhecido como {p.nickname}</small>}</li>)}</ul>}
-      </section>
+    <main className="wrap grid min-h-[calc(100dvh-5.5rem)] place-items-center">
+      <h1 className="sr-only">Vila São João Futebol Clube</h1>
+      <div className="w-72 rounded-full border border-line bg-white p-2 sm:w-96 md:w-112">
+        <Image
+          src="/marca/escudo.png"
+          alt="Escudo do Vila São João Futebol Clube"
+          width={512}
+          height={512}
+          priority
+          className="h-auto w-full rounded-full"
+        />
+      </div>
     </main>
   </>;
 }

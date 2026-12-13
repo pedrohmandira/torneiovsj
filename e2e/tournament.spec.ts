@@ -53,6 +53,14 @@ test('somente admin cadastra, nome duplicado é recusado e a inscrição públic
   await expect(page.getByText('This page could not be found.')).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Quero participar' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Vila São João Futebol Clube' })).toHaveCount(1);
+  await expect(page.locator('main img')).toHaveAttribute('alt', 'Escudo do Vila São João Futebol Clube');
+  await expect(page.locator('main')).not.toContainText('Quem já entrou');
+  await expect(page.locator('main')).not.toContainText('Nenhum jogador cadastrado ainda.');
+  await page.screenshot({ path: '/tmp/home3/home-desktop.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: '/tmp/home3/home-390.png', fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await login(page);
   await expect(page.locator('main')).toContainText('Cadastre apenas moradores da Vila São João ou participantes do rachão de segunda.');
   const addForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Adicionar à lista' }) });
@@ -69,9 +77,8 @@ test('somente admin cadastra, nome duplicado é recusado e a inscrição públic
   await expect(page.locator('main [role=alert]')).toContainText('Esse nome já está na lista');
   await expect(page.locator('body')).not.toContainText('Failed query');
   await page.goto('/');
-  await expect(page.locator('.list li')).toContainText(['Maria da Silva']);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ path: '/tmp/home2/home-390.png', fullPage: true });
+  await expect(page.locator('main img')).toHaveAttribute('alt', 'Escudo do Vila São João Futebol Clube');
+  await expect(page.locator('main')).not.toContainText('Maria da Silva');
 });
 
 test('gol pelo botão do jogador, desfazer, remover e validar jogador vazio', async ({ page }) => {
