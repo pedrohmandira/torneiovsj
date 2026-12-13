@@ -5,7 +5,7 @@ import { matches, teams } from "@/db/schema";
 import { getTournament } from "@/lib/tournament";
 import { Notice, PageTitle, SiteHeader } from "@/components/ui";
 import { MatchCard, type Game, type Team, stageName } from "./match-card";
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 
 export default async function GamesPage() {
   let games: Game[] = [], teamList: Team[] = [], unavailable = false;

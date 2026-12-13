@@ -4,11 +4,12 @@ import { amount } from "@/lib/format";
 import { finalDecision } from "@/lib/awards";
 import { loadResults } from "../classificacao/data";
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 export default async function AwardsPage() {
   let data: Awaited<ReturnType<typeof loadResults>> | null = null;
   try { data = await loadResults(); } catch { /* indisponível */ }
   if (!data) return <><SiteHeader /><main className="wrap"><PageTitle eyebrow="Troféus" title="Premiação" /><Notice type="error">A premiação está indisponível agora. Tente novamente mais tarde.</Notice></main></>;
+  if (data.teams.length === 0) return <><SiteHeader /><main className="wrap"><PageTitle eyebrow="Troféus" title="Premiação">Os quatro troféus do torneio da Vila São João.</PageTitle><Notice>Campeão, vice, artilheiro e melhor goleiro serão definidos depois do sorteio dos times e dos jogos.</Notice></main></>;
   const final = data.matches.find(match => match.stage === "final");
   const finalResult = finalDecision(final);
   const decided = Boolean(finalResult);

@@ -5,8 +5,7 @@ import { getDb } from "@/db";
 import { goals, matches, players, teams } from "@/db/schema";
 import { Notice, SiteHeader } from "@/components/ui";
 import { MatchCard, statusName } from "../match-card";
-export const dynamic = "force-static";
-export async function generateStaticParams() { return []; }
+export const dynamic = "force-dynamic";
 
 export default async function GamePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

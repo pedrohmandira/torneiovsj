@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { players, teams, teamPlayers } from "@/db/schema";
 import { getTournament } from "@/lib/tournament";
 import { PageTitle, SiteHeader, Notice } from "@/components/ui";
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 export default async function TeamsPage() {
   type TeamView = { id: string; name: string; color: string; members: { id: string; name: string; isGoalkeeper: boolean }[] };
   let data: TeamView[] | null = null;
