@@ -4,17 +4,15 @@ import { eq, asc } from "drizzle-orm";
 import { getDb } from "@/db";
 import { players } from "@/db/schema";
 import { getTournament } from "@/lib/tournament";
-import { SiteHeader, Notice, ActionLink } from "@/components/ui";
+import { SiteHeader, Notice } from "@/components/ui";
 
 export const dynamic = "force-static";
 
 export default async function Home() {
   let roster: { id: string; name: string; nickname: string | null }[] | null = null;
-  let open = false;
 
   try {
     const tournament = await getTournament();
-    open = tournament.status === "inscricoes";
     roster = await getDb()
       .select({ id: players.id, name: players.name, nickname: players.nickname })
       .from(players)
@@ -43,8 +41,6 @@ export default async function Home() {
           Vila São João Futebol Clube
         </h1>
         <p className="mb-6 text-sm text-eagle sm:text-base">Domingo, 27 de dezembro, 9h</p>
-        {open && <ActionLink className="min-h-16 px-8 font-display text-xl" href="/inscricao">Quero participar</ActionLink>}
-        {roster && !open && <Notice>As inscrições foram encerradas. Veja os times sorteados.</Notice>}
       </section>
       <section className="section">
         <div className="section-head">
@@ -54,7 +50,7 @@ export default async function Home() {
         {roster === null
           ? <Notice>A lista está indisponível no momento. Tente novamente mais tarde.</Notice>
           : roster.length === 0
-            ? <p>Ninguém se inscreveu ainda. Seja o primeiro a entrar na lista.</p>
+            ? <p>Nenhum jogador cadastrado ainda.</p>
             : <ul className="list">{roster.map(p => <li key={p.id}>{p.name}{p.nickname && <small>Também conhecido como {p.nickname}</small>}</li>)}</ul>}
       </section>
     </main>

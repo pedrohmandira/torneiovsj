@@ -28,24 +28,6 @@ function playerInput(data: FormData) {
 }
 function duplicate(error: unknown): boolean { return typeof error === "object" && error !== null && (("code" in error && error.code === "23505") || ("cause" in error && duplicate(error.cause))); }
 
-export async function registerPlayer(data: FormData) {
-  let input: ReturnType<typeof playerInput>;
-  try { input = playerInput(data); } catch (e) { redirect(message("/inscricao", (e as Error).message)); }
-  try {
-    await getDb().transaction(async tx => {
-      const [tournament] = await tx.select().from(tournaments).where(eq(tournaments.id, TOURNAMENT_ID)).for("update");
-      if (!tournament || tournament.status !== "inscricoes") throw new Error("As inscrições já foram encerradas.");
-      await tx.insert(players).values({ ...input, tournamentId: tournament.id });
-    });
-  } catch (e) {
-    if (duplicate(e)) redirect(message("/inscricao", "Esse nome já está na lista. Fale com a organização se precisar corrigir."));
-    if (e instanceof Error && e.message === "As inscrições já foram encerradas.") redirect(message("/inscricao", e.message));
-    redirect(message("/inscricao", "Não foi possível salvar agora. Tente de novo em alguns minutos."));
-  }
-  revalidatePath("/");
-  redirect(`/inscricao?sucesso=${encodeURIComponent(input.name)}`);
-}
-
 export async function loginAdmin(data: FormData) {
   const entered = value(data, "password");
   const password = process.env.ADMIN_PASSWORD;

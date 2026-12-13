@@ -44,18 +44,20 @@ async function play(page: Page, game: Game, roster: Record<string, { keeper: str
 
 test('simulação completa pela interface contra branch Neon', async ({ page }) => {
   test.setTimeout(240_000);
-  for (let i = 0; i < names.length; i++) {
-    await page.goto('/inscricao');
-    await page.locator('[name=name]').fill(names[i]);
-    await page.locator('[name=eligibility][value=morador]').check();
-    await page.locator(`[name=isGoalkeeper][value=${i < 4 ? 'sim' : 'nao'}]`).check();
-    await page.getByRole('button', { name: 'Confirmar inscrição' }).click();
-    await expect(page.getByRole('status')).toContainText(names[i]);
-  }
   await page.goto('/admin/entrar');
   await page.locator('[name=password]').fill(process.env.ADMIN_PASSWORD!);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/jogadores/);
+  const addForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Adicionar à lista' }) });
+  for (let i = 0; i < names.length; i++) {
+    await addForm.locator('[name=name]').fill(names[i]);
+    await addForm.locator('[name=eligibility][value=morador]').check();
+    await addForm.locator(`[name=isGoalkeeper][value=${i < 4 ? 'sim' : 'nao'}]`).check();
+    await page.getByRole('button', { name: 'Adicionar à lista' }).click();
+    await expect(page.getByRole('status')).toContainText('Jogador adicionado');
+    await expect(page.locator('.admin-player').last()).toContainText(names[i]);
+  }
+  await expect(page.locator('.admin-player')).toHaveCount(20);
   await page.goto('/admin/sorteio');
   await expect(page.locator('main')).toContainText('20 inscritos');
   await page.locator('[name=count]').fill('4');

@@ -48,21 +48,30 @@ async function addGoal(page: Page, team: string, player: string) {
   await expect(page.locator('body')).not.toContainText('Failed query');
 }
 
-test('inscrição pública recusa nome duplicado e login protege admin', async ({ page }) => {
+test('somente admin cadastra, nome duplicado é recusado e a inscrição pública não existe', async ({ page }) => {
   await page.goto('/inscricao');
-  await page.locator('[name=name]').fill('Maria da Silva');
-  await page.locator('[name=eligibility][value=morador]').check();
-  await page.locator('[name=isGoalkeeper][value=nao]').check();
-  await page.getByRole('button', { name: 'Confirmar inscrição' }).click();
-  await expect(page.getByRole('status')).toContainText('Maria da Silva');
-  await page.goto('/inscricao');
-  await page.locator('[name=name]').fill('maria da silva');
-  await page.locator('[name=eligibility][value=morador]').check();
-  await page.locator('[name=isGoalkeeper][value=nao]').check();
-  await page.getByRole('button', { name: 'Confirmar inscrição' }).click();
+  await expect(page.getByText('This page could not be found.')).toBeVisible();
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Quero participar' })).toHaveCount(0);
+  await login(page);
+  await expect(page.locator('main')).toContainText('Cadastre apenas moradores da Vila São João ou participantes do rachão de segunda.');
+  const addForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Adicionar à lista' }) });
+  await addForm.locator('[name=name]').fill('Maria da Silva');
+  await addForm.locator('[name=eligibility][value=morador]').check();
+  await addForm.locator('[name=isGoalkeeper][value=nao]').check();
+  await page.getByRole('button', { name: 'Adicionar à lista' }).click();
+  await expect(page.getByRole('status')).toContainText('Jogador adicionado');
+  await expect(page.locator('.admin-player')).toContainText(['Maria da Silva']);
+  await addForm.locator('[name=name]').fill('maria da silva');
+  await addForm.locator('[name=eligibility][value=morador]').check();
+  await addForm.locator('[name=isGoalkeeper][value=nao]').check();
+  await page.getByRole('button', { name: 'Adicionar à lista' }).click();
   await expect(page.locator('main [role=alert]')).toContainText('Esse nome já está na lista');
   await expect(page.locator('body')).not.toContainText('Failed query');
-  await login(page);
+  await page.goto('/');
+  await expect(page.locator('.list li')).toContainText(['Maria da Silva']);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: '/tmp/home2/home-390.png', fullPage: true });
 });
 
 test('gol pelo botão do jogador, desfazer, remover e validar jogador vazio', async ({ page }) => {
