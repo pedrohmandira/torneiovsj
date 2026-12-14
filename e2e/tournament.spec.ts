@@ -127,6 +127,83 @@ test('gol pelo botão do jogador, desfazer, remover e validar jogador vazio', as
   await expect(page.locator('body')).not.toContainText('Failed query');
 });
 
+test('dois toques rápidos no jogador enviam um gol só e mostram andamento sem salto', async ({ page }) => {
+  const { teamIds } = await fixture();
+  const id = await match(teamIds, 0, 1, 0, 0, 'em_andamento');
+  await login(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/admin/jogos/${id}`);
+  await page.getByRole('button', { name: 'Gol para o Time Zeta' }).click();
+  const scorer = page.locator('.goal-picker').getByRole('button', { name: 'Jogador 1' });
+  const before = await scorer.boundingBox();
+  let release!: () => void;
+  const held = new Promise<void>(resolve => { release = resolve; });
+  let posts = 0;
+  await page.route(`**/admin/jogos/${id}*`, async route => {
+    if (route.request().method() === 'POST') { posts++; await held; }
+    await route.continue();
+  });
+  await scorer.evaluate((button: HTMLButtonElement) => { button.click(); button.click(); });
+  const pending = page.locator('.goal-picker button[aria-busy="true"]');
+  await expect(pending).toBeDisabled();
+  await expect(pending).toHaveAttribute('aria-label', 'Lançando gol…');
+  await expect(pending.locator('[aria-live]')).toHaveText('Lançando gol…');
+  const during = await pending.boundingBox();
+  expect(during?.width).toBe(before?.width);
+  expect(during?.height).toBe(before?.height);
+  await pending.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'docs/pending-goal-390.png', fullPage: true, style: 'nextjs-portal { visibility: hidden !important }' });
+  release();
+  await expect(page.locator('.goal-list li')).toHaveCount(1);
+  const [row] = await sql`SELECT count(*)::int AS count FROM goals WHERE match_id = ${id}`;
+  expect(row.count).toBe(1);
+  expect(posts).toBe(1);
+});
+
+test('duas administrações simultâneas conservam ambos os gols', async ({ page, browser }) => {
+  const { teamIds } = await fixture();
+  const id = await match(teamIds, 0, 1, 0, 0, 'em_andamento');
+  const other = await browser.newPage();
+  try {
+    await Promise.all([login(page), login(other)]);
+    await Promise.all([page.goto(`/admin/jogos/${id}`), other.goto(`/admin/jogos/${id}`)]);
+    await Promise.all([
+      page.getByRole('button', { name: 'Gol para o Time Zeta' }).click(),
+      other.getByRole('button', { name: 'Gol para o Time Alfa' }).click(),
+    ]);
+    await Promise.all([
+      page.locator('.goal-picker').getByRole('button', { name: 'Jogador 1' }).click(),
+      other.locator('.goal-picker').getByRole('button', { name: 'Jogador 2' }).click(),
+    ]);
+    await Promise.all([expect(page.locator('.goal-list li')).toHaveCount(2), expect(other.locator('.goal-list li')).toHaveCount(2)]);
+    const [row] = await sql`SELECT count(*)::int AS count FROM goals WHERE match_id = ${id}`;
+    expect(row.count).toBe(2);
+    await page.reload();
+    await expect(page.locator('.scoreboard-score')).toHaveAttribute('aria-label', 'Placar 1 a 1');
+  } finally { await other.close(); }
+});
+
+test('dois POSTs válidos idênticos no servidor ainda geram dois gols', async ({ page, browser }) => {
+  const { teamIds } = await fixture();
+  const id = await match(teamIds, 0, 1, 0, 0, 'em_andamento');
+  const other = await browser.newPage();
+  try {
+    await Promise.all([login(page), login(other)]);
+    await Promise.all([page.goto(`/admin/jogos/${id}`), other.goto(`/admin/jogos/${id}`)]);
+    await Promise.all([
+      page.getByRole('button', { name: 'Gol para o Time Zeta' }).click(),
+      other.getByRole('button', { name: 'Gol para o Time Zeta' }).click(),
+    ]);
+    await Promise.all([
+      page.locator('.goal-picker').getByRole('button', { name: 'Jogador 1' }).click(),
+      other.locator('.goal-picker').getByRole('button', { name: 'Jogador 1' }).click(),
+    ]);
+    await Promise.all([expect(page.locator('.goal-list li')).toHaveCount(2), expect(other.locator('.goal-list li')).toHaveCount(2)]);
+    const [row] = await sql`SELECT count(*)::int AS count FROM goals WHERE match_id = ${id}`;
+    expect(row.count).toBe(2);
+  } finally { await other.close(); }
+});
+
 const cases = [
   { label: 'saldo', games: [[0, 1, 3, 0], [0, 2, 0, 1], [1, 3, 1, 0]], expected: { zeta: [3, 2, 3], alfa: [3, -2, 1] } },
   { label: 'gols pró', games: [[0, 1, 1, 2], [0, 2, 3, 2], [1, 3, 0, 1]], expected: { zeta: [3, 0, 4], alfa: [3, 0, 2] } },

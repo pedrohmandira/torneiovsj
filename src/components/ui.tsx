@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+export { Button } from "./button";
 import Link from "next/link";
 import Image from "next/image";
 import { SiteNav } from "./site-nav";
@@ -19,8 +20,6 @@ export function PageTitle({ eyebrow, title, children }: { eyebrow: string; title
 export function Input({ className = "", ...props }: ComponentProps<"input">) { return <input className={`min-h-13 rounded-lg border border-line bg-ink px-3 py-2 text-base text-white placeholder:text-eagle focus:border-gold ${props.type === "radio" || props.type === "checkbox" ? "min-h-0 p-0" : "w-full"} ${className}`} {...props} />; }
 // ai-design-check-ignore-next-line use-shared-components -- This is the shared select component itself.
 export function Select({ className = "", ...props }: ComponentProps<"select">) { return <select className={`min-h-13 w-full rounded-lg border border-line bg-ink px-3 py-2 text-base text-white ${className}`} {...props} />; }
-// ai-design-check-ignore-next-line use-shared-components -- This is the shared button component itself.
-export function Button({ className = "", ...props }: ComponentProps<"button">) { const variant = className.includes("button-danger") ? "danger" : className.includes("button-secondary") ? "secondary" : "primary"; return <button className={`${buttonBase} ${buttonTone[variant]} ${className.includes("button-full") ? "w-full" : ""} ${className.includes("goal-button") ? "min-h-32 flex-col gap-1 px-2 font-display text-xl sm:text-2xl" : ""} ${className.includes("scorer-button") ? "min-h-17" : ""}`} {...props} />; }
 export function PlayerFields({ player }: { player?: { name: string; isGoalkeeper: boolean } }) {
   return <div className="fields"><label>Nome<Input name="name" type="text" autoComplete="name" required minLength={2} maxLength={120} defaultValue={player?.name} placeholder="Nome e sobrenome" /></label><div className="choices"><label><Input type="checkbox" name="isGoalkeeper" value="sim" defaultChecked={player?.isGoalkeeper ?? false} /> É goleiro</label></div></div>;
 }
