@@ -41,10 +41,10 @@ export async function addPlayer(data: FormData) {
   try {
     await getDb().transaction(async tx => {
       const [tournament] = await tx.select().from(tournaments).where(eq(tournaments.id, TOURNAMENT_ID)).for("update");
-      if (!tournament || tournament.status !== "inscricoes") throw new Error("As inscrições já foram encerradas.");
+      if (!tournament || tournament.status !== "inscricoes") throw new Error("O cadastro de jogadores já foi encerrado.");
       await tx.insert(players).values({ ...input, eligibility: null, tournamentId: tournament.id });
     });
-  } catch (e) { if (duplicate(e)) redirect(message("/admin/jogadores", "Esse nome já está na lista.")); if (e instanceof Error && e.message === "As inscrições já foram encerradas.") redirect(message("/admin/jogadores", e.message)); redirect(message("/admin/jogadores", "Não foi possível adicionar. Tente novamente.")); }
+  } catch (e) { if (duplicate(e)) redirect(message("/admin/jogadores", "Esse nome já está na lista.")); if (e instanceof Error && e.message === "O cadastro de jogadores já foi encerrado.") redirect(message("/admin/jogadores", e.message)); redirect(message("/admin/jogadores", "Não foi possível adicionar. Tente novamente.")); }
   revalidatePath("/"); revalidatePath("/admin/jogadores"); redirect(`/admin/jogadores?ok=Jogador%20adicionado&added=${randomUUID()}`);
 }
 export async function updatePlayer(data: FormData) {
@@ -54,7 +54,7 @@ export async function updatePlayer(data: FormData) {
   try { input = playerInput(data); } catch (e) { redirect(message("/admin/jogadores", (e as Error).message)); }
   try {
     const tournament = await getTournament();
-    if (tournament.status !== "inscricoes") redirect(message("/admin/jogadores", "Para editar inscritos, o torneio precisa estar com inscrições abertas."));
+    if (tournament.status !== "inscricoes") redirect(message("/admin/jogadores", "Para editar jogadores, o cadastro precisa estar aberto."));
     await getDb().update(players).set(input).where(and(eq(players.id, id), eq(players.tournamentId, tournament.id)));
   } catch (e) { if (duplicate(e)) redirect(message("/admin/jogadores", "Esse nome já está na lista.")); if (e && typeof e === "object" && "digest" in e) throw e; redirect(message("/admin/jogadores", "Não foi possível salvar. Tente novamente.")); }
   revalidatePath("/"); revalidatePath("/admin/jogadores"); redirect("/admin/jogadores?ok=Jogador%20atualizado");
@@ -62,7 +62,7 @@ export async function updatePlayer(data: FormData) {
 export async function removePlayer(data: FormData) {
   await requireAdmin();
   const tournament = await getTournament();
-  if (tournament.status !== "inscricoes") redirect(message("/admin/jogadores", "Para remover inscritos, o torneio precisa estar com inscrições abertas."));
+  if (tournament.status !== "inscricoes") redirect(message("/admin/jogadores", "Para remover jogadores, o cadastro precisa estar aberto."));
   await getDb().delete(players).where(and(eq(players.id, value(data, "id")), eq(players.tournamentId, tournament.id)));
   revalidatePath("/"); revalidatePath("/admin/jogadores"); redirect("/admin/jogadores?ok=Jogador%20removido");
 }

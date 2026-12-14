@@ -1,6 +1,6 @@
 # Torneio Vila São João
 
-Aplicação de inscrição e sorteio para o torneio de futebol society de 27 de dezembro de 2026.
+Aplicação de cadastro de jogadores e sorteio para o torneio de futebol society de 27 de dezembro de 2026.
 
 ## Rodar no computador
 
@@ -31,7 +31,7 @@ pnpm db:migrate
 pnpm dev
 ```
 
-As duas consultas devem mostrar `citext` e o CHECK `matches_penalties_valid`. Para recomeçar do zero, pare o aplicativo, execute `/opt/homebrew/bin/dropdb torneio_vsj`, `/opt/homebrew/bin/createdb torneio_vsj` e `pnpm db:migrate`. Isso apaga todas as inscrições, times, partidas e gols locais. O arquivo `.env.local` é ignorado pelo Git.
+As duas consultas devem mostrar `citext` e o CHECK `matches_penalties_valid`. Para recomeçar do zero, pare o aplicativo, execute `/opt/homebrew/bin/dropdb torneio_vsj`, `/opt/homebrew/bin/createdb torneio_vsj` e `pnpm db:migrate`. Isso apaga todos os jogadores cadastrados, times, partidas e gols locais. O arquivo `.env.local` é ignorado pelo Git.
 
 `ADMIN_PASSWORD` é a senha única da organização. Use uma senha longa, exclusiva e aleatória. Ela assina o cookie da sessão; trocar a senha encerra todas as sessões existentes. A entrada fica em `/admin/entrar`. Nunca publique `.env.local` nem coloque a senha no código.
 
@@ -87,7 +87,7 @@ pnpm exec playwright install chromium
 pnpm test:e2e
 ```
 
-O comando se conecta por padrão a `postgresql://localhost:5432/postgres` para criar o banco descartável. Se a conexão local exige outro usuário, senha ou porta, defina `E2E_PG_URL` como URL de um banco de manutenção existente, por exemplo `E2E_PG_URL=postgresql://usuario:senha@localhost:5432/postgres pnpm test:e2e`. Não aponte `E2E_PG_URL` para um banco remoto ou compartilhado: o usuário precisa poder criar e excluir bancos. A suíte roda com um worker para manter os cenários isolados e valida inscrição, acesso admin, lançamento e remoção de gols e os três critérios de desempate.
+O comando se conecta por padrão a `postgresql://localhost:5432/postgres` para criar o banco descartável. Se a conexão local exige outro usuário, senha ou porta, defina `E2E_PG_URL` como URL de um banco de manutenção existente, por exemplo `E2E_PG_URL=postgresql://usuario:senha@localhost:5432/postgres pnpm test:e2e`. Não aponte `E2E_PG_URL` para um banco remoto ou compartilhado: o usuário precisa poder criar e excluir bancos. A suíte roda com um worker para manter os cenários isolados e valida cadastro de jogadores, acesso admin, lançamento e remoção de gols e os três critérios de desempate.
 
 ### Playwright no Neon
 
