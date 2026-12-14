@@ -51,8 +51,7 @@ test('simulação completa pela interface contra branch Neon', async ({ page }) 
   const addForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'Adicionar à lista' }) });
   for (let i = 0; i < names.length; i++) {
     await addForm.locator('[name=name]').fill(names[i]);
-    await addForm.locator('[name=eligibility][value=morador]').check();
-    await addForm.locator(`[name=isGoalkeeper][value=${i < 4 ? 'sim' : 'nao'}]`).check();
+    if (i < 4) await addForm.getByRole('checkbox', { name: 'É goleiro' }).check();
     await page.getByRole('button', { name: 'Adicionar à lista' }).click();
     await expect(page.getByRole('status')).toContainText('Jogador adicionado');
     await expect(page.locator('.admin-player').last()).toContainText(names[i]);

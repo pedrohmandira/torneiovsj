@@ -1,0 +1,1 @@
+ALTER TABLE "players" ALTER COLUMN "eligibility" DROP NOT NULL;

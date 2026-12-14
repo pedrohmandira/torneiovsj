@@ -1,5 +1,5 @@
 "use server";
-import { createHash, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -14,18 +14,11 @@ import { getTournament, TOURNAMENT_ID } from "@/lib/tournament";
 
 const message = (base: string, text: string) => `${base}?erro=${encodeURIComponent(text)}`;
 const value = (data: FormData, name: string) => String(data.get(name) ?? "").trim();
-const isEligibility = (v: string): v is "morador" | "rachao" | "ambos" => ["morador", "rachao", "ambos"].includes(v);
 function playerInput(data: FormData) {
   const name = value(data, "name").replace(/\s+/g, " ");
-  const nickname = value(data, "nickname");
-  const phone = value(data, "phone");
-  const eligibility = value(data, "eligibility");
   const isGoalkeeper = data.get("isGoalkeeper") === "sim";
   if (name.length < 2 || name.length > 120) throw new Error("Digite o nome completo, com 2 a 120 letras.");
-  if (nickname.length > 80) throw new Error("O apelido pode ter até 80 caracteres.");
-  if (phone.length > 30) throw new Error("O telefone pode ter até 30 caracteres.");
-  if (!isEligibility(eligibility)) throw new Error("Escolha como você participa da vila ou do rachão.");
-  return { name, nickname: nickname || null, phone: phone || null, eligibility, isGoalkeeper, preferredPosition: isGoalkeeper ? "goleiro" as const : "linha" as const };
+  return { name, isGoalkeeper, preferredPosition: isGoalkeeper ? "goleiro" as const : "linha" as const };
 }
 function duplicate(error: unknown): boolean { return typeof error === "object" && error !== null && (("code" in error && error.code === "23505") || ("cause" in error && duplicate(error.cause))); }
 
@@ -49,10 +42,10 @@ export async function addPlayer(data: FormData) {
     await getDb().transaction(async tx => {
       const [tournament] = await tx.select().from(tournaments).where(eq(tournaments.id, TOURNAMENT_ID)).for("update");
       if (!tournament || tournament.status !== "inscricoes") throw new Error("As inscrições já foram encerradas.");
-      await tx.insert(players).values({ ...input, tournamentId: tournament.id });
+      await tx.insert(players).values({ ...input, eligibility: null, tournamentId: tournament.id });
     });
   } catch (e) { if (duplicate(e)) redirect(message("/admin/jogadores", "Esse nome já está na lista.")); if (e instanceof Error && e.message === "As inscrições já foram encerradas.") redirect(message("/admin/jogadores", e.message)); redirect(message("/admin/jogadores", "Não foi possível adicionar. Tente novamente.")); }
-  revalidatePath("/"); revalidatePath("/admin/jogadores"); redirect("/admin/jogadores?ok=Jogador%20adicionado");
+  revalidatePath("/"); revalidatePath("/admin/jogadores"); redirect(`/admin/jogadores?ok=Jogador%20adicionado&added=${randomUUID()}`);
 }
 export async function updatePlayer(data: FormData) {
   await requireAdmin();

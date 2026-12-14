@@ -15,7 +15,7 @@ export const tournaments = pgTable("tournaments", {
 export const players = pgTable("players", {
   id: uuid("id").defaultRandom().primaryKey(), tournamentId: uuid("tournament_id").notNull().references(() => tournaments.id, { onDelete: "cascade" }),
   name: citext("name").notNull(), nickname: varchar("nickname", { length: 80 }), phone: varchar("phone", { length: 30 }),
-  eligibility: eligibilityEnum("eligibility").notNull(), preferredPosition: positionEnum("preferred_position").notNull().default("linha"),
+  eligibility: eligibilityEnum("eligibility"), preferredPosition: positionEnum("preferred_position").notNull().default("linha"),
   isGoalkeeper: boolean("is_goalkeeper").notNull().default(false), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => [uniqueIndex("players_tournament_name_uq").on(t.tournamentId, t.name), index("players_tournament_idx").on(t.tournamentId)]);
 export const teams = pgTable("teams", {
