@@ -18,7 +18,7 @@
   ::selection { background: #F5C518; color: #0D0D0D; }
 }
 @layer components {
-  main.wrap { @apply py-8 pb-20; }
+  main.wrap, .loading-main { @apply py-8 pb-20; }
   .eyebrow { @apply mb-2 text-sm font-bold text-gold; }
   .lead { @apply max-w-2xl text-lg leading-relaxed text-eagle; }
   .hero { @apply py-6 sm:py-10; }
@@ -32,6 +32,7 @@
   .button-full { @apply w-full; }
   .count { @apply font-display text-lg font-bold tabular-nums; }
   .card { @apply rounded-xl border border-line bg-raised p-5; }
+  .loading-panel { @apply rounded-lg border-l-4 border-gold bg-raised px-5 py-4 text-sm text-eagle; animation: loading-reveal 0s 750ms both; }
   .form-card { @apply max-w-xl; }
   .list { @apply grid list-none gap-2 p-0 sm:grid-cols-2; }
   .list li { @apply rounded-lg border border-line bg-raised p-4 font-semibold; }
@@ -102,4 +103,5 @@
   .ranking-list small { @apply block text-sm text-eagle; }
   .ranking-list b { @apply text-right max-sm:col-start-2 max-sm:text-left; }
 }
+@keyframes loading-reveal { from { visibility: hidden; } to { visibility: visible; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }
