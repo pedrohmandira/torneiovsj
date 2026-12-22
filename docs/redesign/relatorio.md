@@ -46,7 +46,18 @@ Sorteio na TV: `sorteio-meio-1920x1080.png` e `sorteio-final-1920x1080.png`.
 
 ## Prévia e commit
 
-- Prévia Vercel: https://torneio-vila-sao-joao-6lfhrn01k-pedrohmandiras-projects.vercel.app
+- Prévia Vercel: https://torneio-vila-sao-joao-iw6ti01xu-pedrohmandiras-projects.vercel.app
 - Status do deploy: **Ready**, ambiente **preview**. A URL redireciona visitantes sem sessão para o login da Vercel por causa da proteção configurada no projeto.
 - Commit do redesign e das capturas: `67c228b` na branch local `redesign`.
 - Não houve push para `origin/main` nem deploy de produção.
+
+## Ajustes após revisão visual
+
+- O atalho Classificação agora cabe com a seta em 360 e 390 px.
+- Jogos agendados mostram “×” sem números nos cartões públicos e administrativos.
+- No celular, classificação exibe Pos., Time, J, SG e P sem rolagem; no desktop, a tabela foi limitada a 850 px e as colunas numéricas foram compactadas.
+- O link para assistir ao sorteio ganhou botão destacado na página de times.
+- Capturas atualizadas: `inicio-390x844.png`, `jogos-1440x900.png`, `jogos-390x844.png`, `admin-jogos-1440x900.png`, `admin-jogos-390x844.png`, `classificacao-1440x900.png`, `classificacao-390x844.png`, `times-390x844.png`.
+- Verificações desta rodada: lint passou, 39 testes unitários passaram, build passou, 11 cenários E2E passaram; sem rolagem horizontal em 360 px.
+- Commit das correções: `4cdf12c` na branch local `redesign`.
+- Nova prévia Vercel: https://torneio-vila-sao-joao-iw6ti01xu-pedrohmandiras-projects.vercel.app — deploy **Ready**, alvo **preview**.
