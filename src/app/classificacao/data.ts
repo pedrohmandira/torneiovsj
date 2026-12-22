@@ -8,7 +8,7 @@ export async function loadResults() {
   const db = getDb();
   const [[tournament], teamRows, matchRows, playerRows] = await Promise.all([
     db.select({ id: tournaments.id, status: tournaments.status }).from(tournaments).where(eq(tournaments.id, TOURNAMENT_ID)).limit(1),
-    db.select({ id: teams.id, name: teams.name, group: teams.group }).from(teams).where(eq(teams.tournamentId, TOURNAMENT_ID)),
+    db.select({ id: teams.id, name: teams.name, group: teams.group, color: teams.color }).from(teams).where(eq(teams.tournamentId, TOURNAMENT_ID)),
     db.select({ id: matches.id, homeTeamId: matches.homeTeamId, awayTeamId: matches.awayTeamId, homeScore: matches.homeScore, awayScore: matches.awayScore, homePenalties: matches.homePenalties, awayPenalties: matches.awayPenalties, status: matches.status, stage: matches.stage, group: matches.group }).from(matches).where(eq(matches.tournamentId, TOURNAMENT_ID)),
     db.select({ id: players.id, name: players.name }).from(players).where(eq(players.tournamentId, TOURNAMENT_ID)),
   ]);

@@ -3,8 +3,8 @@
 import { useEffect, useRef, type ComponentProps } from "react";
 import { useFormStatus } from "react-dom";
 
-const base = "inline-flex min-h-11 items-center justify-center rounded-lg border-2 px-5 py-3 text-center text-base font-bold no-underline transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50";
-const tone = { primary: "border-gold bg-gold text-ink hover:bg-amber hover:border-amber", secondary: "border-line bg-raised text-white hover:border-eagle", danger: "border-red bg-transparent text-white hover:bg-red" };
+const base = "action-button";
+const tone = { primary: "action-primary", secondary: "action-secondary", danger: "action-danger" };
 const submittingForms = new WeakSet<HTMLFormElement>();
 function progressLabel(label: string) {
   if (/^Sair/.test(label)) return "Saindo…";

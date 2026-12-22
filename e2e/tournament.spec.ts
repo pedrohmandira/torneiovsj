@@ -53,7 +53,7 @@ test('somente admin cadastra, nome duplicado é recusado e a inscrição públic
   await expect(page.getByText('This page could not be found.')).toBeVisible();
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Quero participar' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 1, name: 'Vila São João Futebol Clube' })).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1, name: 'VILA SÃO JOÃO' })).toHaveCount(1);
   await expect(page.locator('main img')).toHaveAttribute('alt', 'Escudo do Vila São João Futebol Clube');
   await expect(page.locator('main')).not.toContainText('Quem já entrou');
   await expect(page.locator('main')).not.toContainText('Nenhum jogador cadastrado ainda.');
@@ -218,7 +218,7 @@ for (const scenario of cases) test(`classificação desempata por ${scenario.lab
   const visible = await rows.evaluateAll(trs => trs.map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent?.trim())));
   const zeta = visible.find(row => row[0] === 'Time Zeta')!;
   const alfa = visible.find(row => row[0] === 'Time Alfa')!;
-  const numbers = (row: (string | undefined)[]) => [Number(row[1]), Number(row[2]), Number(row[7])];
+  const numbers = (row: (string | undefined)[]) => [Number(row[8]), Number(row[7]), Number(row[5])];
   expect(numbers(zeta)).toEqual(scenario.expected.zeta);
   expect(numbers(alfa)).toEqual(scenario.expected.alfa);
   expect(visible.findIndex(row => row[0] === 'Time Zeta')).toBeLessThan(visible.findIndex(row => row[0] === 'Time Alfa'));

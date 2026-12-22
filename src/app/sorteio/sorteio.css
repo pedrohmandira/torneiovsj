@@ -1,50 +1,52 @@
-.draw-stage { min-width:0; }
-.draw-stage:fullscreen { overflow:auto; background:#0d0d0d; padding:2rem; }
-.draw-heading { display:flex; align-items:end; justify-content:space-between; gap:2rem; flex-wrap:wrap; }
-.draw-heading h1 { margin-bottom:.3rem; }
-.draw-subtitle { color:#f5c518; font-size:clamp(1.1rem,2vw,1.7rem); font-weight:800; }
-.draw-counter { border:1px solid #5a5f63; border-radius:1rem; background:#171717; padding:1rem 1.4rem; font-size:clamp(1rem,2vw,1.35rem); }
-.draw-counter strong { color:#f5c518; font-size:1.5em; }
-.draw-counter span { color:#8c9196; margin:0 .25rem; }
-.draw-seed { overflow-wrap:anywhere; color:#8c9196; font-size:.9rem; margin:1rem 0; }
+.draw-stage { min-width:0; padding:1.5rem; background:#101214; color:#fff; }
+.draw-stage:fullscreen { overflow:auto; padding:2rem; background:#101214; }
+.draw-heading { display:flex; align-items:end; justify-content:space-between; gap:1rem; flex-wrap:wrap; padding-bottom:1rem; border-bottom:6px solid #1b5fc9; }
+.draw-heading h1 { margin:0; font-size:clamp(3rem,5vw,6rem); }
+.draw-heading .eyebrow { margin:0 0 .3rem; color:#b5c9ed; font-size:.8rem; font-weight:800; letter-spacing:.08em; }
+.draw-subtitle { margin:.4rem 0 0; color:#e6e7e8; font-weight:600; }
+.draw-counter { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem; color:#d7dcdf; font-size:.9rem; }
+.draw-counter strong { color:white; font:800 1.65rem/1 var(--font-display-face); }
+.draw-counter span { margin-inline:.2rem; }
+.draw-seed { margin:.6rem 0; color:#aeb5b9; font-size:.8rem; overflow-wrap:anywhere; }
 .draw-seed code { color:white; }
-.draw-note { border-left:4px solid #f5c518; padding:.65rem 1rem; color:#ddd; background:#272216; }
-.draw-controls { display:flex; flex-wrap:wrap; gap:.55rem; margin:1.2rem 0; }
-.draw-controls button,.draw-end-links a { min-height:44px; border:1px solid #5a5f63; border-radius:.6rem; background:#171717; color:#fff; padding:.6rem 1rem; cursor:pointer; font-weight:700; text-decoration:none; }
-.draw-controls button:first-child,.draw-end-links a:first-child { background:#f5c518; border-color:#f5c518; color:#0d0d0d; }
-.draw-controls button:disabled { opacity:.45; cursor:default; }
-.draw-progress { height:8px; background:#303030; border-radius:20px; overflow:hidden; }
-.draw-progress span { display:block; height:100%; background:#f5c518; transition:width .4s ease; }
-.draw-intro { text-align:center; margin:3rem auto; }
-.draw-intro .draw-pot { margin:auto; font-size:4rem; }
-.draw-intro h2 { margin:1.3rem 0 .4rem; }
-.draw-intro p { color:#aaa; }
-.draw-feature { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:1rem; margin:1.4rem 0; }
-.draw-pot,.draw-reveal { min-width:0; min-height:155px; display:flex; flex-direction:column; justify-content:center; border-radius:1.1rem; padding:1rem 1.5rem; overflow:hidden; }
-.draw-pot { text-align:center; border:2px dashed #f5c518; background:radial-gradient(circle at 50% 50%,#403510,#171717 75%); }
-.draw-pot-label { color:#f5c518; font-size:.75rem; font-weight:900; letter-spacing:.12em; }
-.draw-spin { display:block; margin-top:.7rem; font-weight:800; font-size:clamp(1.3rem,3vw,2rem); overflow-wrap:anywhere; }
-.draw-reveal { border:2px solid #f5c518; background:#28220e; animation:draw-arrive .55s ease both; }
-.draw-reveal span { color:#f5c518; font-weight:800; }
-.draw-reveal strong { font-family:var(--font-archivo); font-size:clamp(2rem,5vw,3.8rem); line-height:1.05; margin:.35rem 0; overflow-wrap:anywhere; }
-.draw-team-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.8rem; margin-top:1.2rem; }
-.draw-team { min-width:0; border:1px solid #5a5f63; border-top:6px solid var(--team-color); border-radius:.8rem; background:#171717; padding:1rem; }
-.draw-team-head { display:flex; align-items:center; gap:.6rem; }
+.draw-note { padding:.7rem; border-left:4px solid #1b5fc9; background:#202932; }
+.draw-controls { display:flex; flex-wrap:wrap; gap:.45rem; margin:.9rem 0; }
+.draw-controls button,.draw-end-links a { min-height:44px; padding:.5rem .8rem; border:1px solid #9aa2a8; border-radius:2px; background:transparent; color:white; font-weight:700; text-decoration:none; cursor:pointer; }
+.draw-controls button:hover,.draw-end-links a:hover { background:#1b5fc9; border-color:#1b5fc9; }
+.draw-controls button:first-child,.draw-end-links a:first-child { background:white; border-color:white; color:#101214; }
+.draw-controls button:disabled { opacity:.4; cursor:default; }
+.draw-progress { height:5px; background:#545d64; }
+.draw-progress span { display:block; height:100%; background:#e0241f; transition:width .4s; }
+.draw-intro { display:grid; justify-items:center; padding:3rem 1rem; text-align:center; }
+.draw-intro .draw-pot { width:120px; height:120px; display:grid; place-items:center; border:6px solid white; border-radius:50%; background:#101214; font-size:4rem; }
+.draw-intro h2 { margin:1rem 0 .4rem; }
+.draw-intro p { color:#d2d5d7; }
+.draw-feature { display:grid; grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr); gap:.6rem; margin:1rem 0; }
+.draw-pot,.draw-reveal { min-width:0; min-height:130px; display:flex; flex-direction:column; justify-content:center; padding:.8rem 1.2rem; overflow:hidden; }
+.draw-pot { border:1px solid #79828a; background:repeating-linear-gradient(90deg,#181c20 0 22px,#20262a 22px 44px); }
+.draw-pot-label { color:#b8c9e8; font-size:.7rem; font-weight:800; letter-spacing:.08em; }
+.draw-spin { margin-top:.5rem; font:800 clamp(1.6rem,3vw,3rem)/1 var(--font-display-face); text-transform:uppercase; overflow-wrap:anywhere; }
+.draw-reveal { border-left:8px solid #e0241f; background:white; color:#101214; animation:draw-arrive .45s ease both; }
+.draw-reveal span { font-size:.85rem; font-weight:800; }
+.draw-reveal strong { margin:.15rem 0; font:800 clamp(2.5rem,4.5vw,5rem)/.9 var(--font-display-face); text-transform:uppercase; overflow-wrap:anywhere; }
+.draw-team-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.55rem; margin-top:.9rem; }
+.draw-team { min-width:0; padding:.7rem; border-top:6px solid var(--team-color); background:#f7f8f8; color:#101214; }
+.draw-team-head { display:flex; align-items:center; gap:.45rem; }
 .draw-team-head div { min-width:0; flex:1; }
-.draw-team-head h3 { font-size:clamp(1rem,1.8vw,1.3rem); margin:0; overflow-wrap:anywhere; }
-.draw-team-head p { color:#bbb; font-size:.85rem; margin:.2rem 0 0; }
-.draw-team-head strong { color:#f5c518; }
-.draw-team-dot { flex:none; width:18px; height:18px; border-radius:50%; border:1px solid white; background:var(--team-color); }
-.draw-team ol { list-style:none; margin:.8rem 0 0; padding:0; }
-.draw-team li { padding:.35rem 0; border-top:1px solid #444; overflow-wrap:anywhere; }
-.draw-team li small { display:block; color:#f5c518; }
-.draw-finale { margin:1.7rem 0; text-align:center; }
-.draw-finale h2 { font-size:clamp(2rem,4vw,3.5rem); margin:.2rem 0; }
-.draw-finale code { overflow-wrap:anywhere; }
-.draw-end-links { display:flex; flex-wrap:wrap; justify-content:center; gap:.7rem; margin:2rem 0; }
-@keyframes draw-arrive { from { opacity:0; transform:translateX(-35px) scale(.94); } to { opacity:1; transform:none; } }
+.draw-team-head h3 { margin:0; font-size:clamp(1.15rem,1.6vw,1.65rem); overflow-wrap:anywhere; }
+.draw-team-head p { margin:.15rem 0 0; color:#50585e; font-size:.75rem; }
+.draw-team-head strong { font:800 1.1rem var(--font-display-face); white-space:nowrap; }
+.draw-team-dot { width:15px; height:15px; flex:none; border:1px solid #444; border-radius:50%; background:var(--team-color); }
+.draw-team ol { margin:.55rem 0 0; padding:0; list-style:none; }
+.draw-team li { padding:.2rem 0; border-top:1px solid #d4d6d8; font-size:.87rem; line-height:1.2; overflow-wrap:anywhere; }
+.draw-team li small { display:inline-block; margin-left:.3rem; color:#164c9d; font-size:.65rem; font-weight:700; }
+.draw-finale { margin:1.1rem 0; padding:.8rem 1rem; border-left:7px solid #e0241f; background:#fff; color:#101214; }
+.draw-finale .eyebrow { margin:0; color:#164c9d; font-weight:800; }
+.draw-finale h2 { margin:.15rem 0; font-size:clamp(2rem,4vw,4rem); }
+.draw-finale p:last-child { margin:0; font-size:.8rem; overflow-wrap:anywhere; }
+.draw-end-links { display:flex; flex-wrap:wrap; justify-content:center; gap:.5rem; margin:1.2rem 0 .2rem; }
+.draw-flight { position:fixed; z-index:100; pointer-events:none; max-width:40vw; padding:.4rem .7rem; border:2px solid #1b5fc9; background:white; color:#101214; font:800 clamp(1rem,2vw,1.6rem) var(--font-display-face); text-transform:uppercase; }
+@keyframes draw-arrive { from { opacity:0; transform:translateX(-20px); } to { opacity:1; transform:none; } }
 @media(max-width:900px) { .draw-team-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
-@media(max-width:600px) { .draw-feature { grid-template-columns:1fr; } .draw-pot,.draw-reveal { min-height:110px; } .draw-team-grid { gap:.5rem; } .draw-team { padding:.65rem; } .draw-team-head { align-items:start; flex-wrap:wrap; } .draw-team-head strong { width:100%; } .draw-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .draw-controls button { min-width:0; padding:.35rem .45rem; font-size:.84rem; } }
+@media(max-width:600px) { .draw-stage { padding:.7rem; } .draw-feature { grid-template-columns:1fr; } .draw-pot,.draw-reveal { min-height:85px; } .draw-team-grid { gap:.4rem; } .draw-team { padding:.45rem; } .draw-team-head { align-items:start; flex-wrap:wrap; } .draw-team-head strong { width:100%; } .draw-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .draw-controls button { padding:.4rem .3rem; font-size:.77rem; } .draw-team li { font-size:.77rem; } }
 @media(prefers-reduced-motion:reduce) { .draw-reveal { animation:none; } .draw-progress span { transition:none; } }
-
-.draw-flight { position:fixed; z-index:100; pointer-events:none; display:block; max-width:40vw; border:2px solid #f5c518; border-radius:.6rem; padding:.4rem .7rem; background:#f5c518; color:#0d0d0d; font-weight:900; font-size:clamp(1rem,2vw,1.6rem); box-shadow:0 0 30px #f5c518aa; }

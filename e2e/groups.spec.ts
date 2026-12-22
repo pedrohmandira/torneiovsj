@@ -98,7 +98,7 @@ test('do sorteio em dois grupos até o campeão, com números conferidos', async
     const actual = await rows.evaluateAll(items => items.map(row => [...row.querySelectorAll('td')].map(cell => cell.textContent?.trim())));
     const ranked = teamRows.filter(team => team.group_name === group);
     expect(actual.map(row => row[0])).toEqual(ranked.map(team => team.name));
-    expect(actual.map(row => [row[1], row[2], row[3]])).toEqual([['6', '+3', '2'], ['3', '0', '2'], ['0', '-3', '2']]);
+    expect(actual.map(row => [row[8], row[7], row[1]])).toEqual([['6', '+3', '2'], ['3', '0', '2'], ['0', '-3', '2']]);
   }
   await page.screenshot({ path: '/tmp/torneio-classificacao-390.png', fullPage: true, style: 'nextjs-portal { display: none !important; }' });
   await page.goto('/jogos');

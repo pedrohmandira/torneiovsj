@@ -1,0 +1,45 @@
+// Capturas do redesign contra banco local descartável, nunca produção.
+import { chromium } from '@playwright/test';
+import postgres from 'postgres';
+import { mkdir } from 'node:fs/promises';
+const base = process.env.CAPTURE_BASE_URL;
+const database = process.env.DATABASE_URL;
+if (!base?.startsWith('http://localhost:') || !/^postgresql?:\/\/[^/]+\/torneio_vsj_redesign_[a-z0-9]+$/.test(database ?? '')) throw new Error('Use servidor e banco locais de redesign');
+const db = postgres(database);
+const [{id:gameId}] = await db`SELECT id FROM matches ORDER BY "order" LIMIT 1`;
+await db.end();
+await mkdir('docs/redesign', {recursive:true});
+const browser = await chromium.launch({headless:true});
+const page = await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1});
+const routes = [
+  ['inicio','/'],['sorteio','/sorteio'],['times','/times'],['jogos','/jogos'],
+  ['classificacao','/classificacao'],['artilharia','/artilharia'],['premiacao','/premiacao'],
+  ['admin-entrar','/admin/entrar']
+];
+const style='nextjs-portal { display:none !important; }';
+const capture = async (name,path,width,height) => {
+  await page.setViewportSize({width,height});
+  await page.goto(base+path,{waitUntil:'networkidle'});
+  await page.screenshot({path:`docs/redesign/${name}-${width}x${height}.png`,fullPage:true,style});
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+  if (overflow) throw new Error(`Rolagem horizontal em ${path} ${width}px`);
+  console.log(`${name} ${width}x${height}`);
+};
+try {
+  for (const [name,path] of routes) for (const [w,h] of [[1440,900],[390,844]]) await capture(name,path,w,h);
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(base+'/admin/entrar');
+  await page.locator('input[name=password]').fill('captura-redesign');
+  await page.getByRole('button',{name:'Entrar'}).click();
+  await page.waitForURL('**/admin/jogadores');
+  const adminRoutes = [['admin-jogadores','/admin/jogadores'],['admin-sorteio','/admin/sorteio'],['admin-jogos','/admin/jogos'],['admin-jogo','/admin/jogos/'+gameId]];
+  for (const [name,path] of adminRoutes) for (const [w,h] of [[1440,900],[390,844]]) await capture(name,path,w,h);
+  await page.setViewportSize({width:1920,height:1080});
+  await page.goto(base+'/sorteio',{waitUntil:'networkidle'});
+  await page.getByRole('button',{name:'Iniciar',exact:true}).click();
+  await page.waitForTimeout(13000);
+  await page.screenshot({path:'docs/redesign/sorteio-meio-1920x1080.png',style});
+  await page.getByRole('button',{name:'Pular para o resultado'}).click();
+  await page.screenshot({path:'docs/redesign/sorteio-final-1920x1080.png',style});
+  console.log('sorteio meio/final 1920x1080');
+} finally { await browser.close(); }
