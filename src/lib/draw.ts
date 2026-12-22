@@ -1,7 +1,7 @@
 export type DrawPlayer = { id: string; name: string; isGoalkeeper: boolean };
 export type DrawTeam = { name: string; color: string; group: string; players: DrawPlayer[] };
 export function rosterSignature(players: readonly DrawPlayer[]) {
-  // Assinatura simples de consistência da prévia; não é um token de segurança.
+  // Assinatura de consistência da lista exibida no formulário.
   return [...players].sort((a, b) => a.id.localeCompare(b.id)).map(p => `${p.id}:${p.name}:${p.isGoalkeeper ? 1 : 0}`).join("|");
 }
 const identities = [
@@ -33,7 +33,9 @@ export function shuffle<T>(items: readonly T[], random: () => number): T[] {
   for (let i = result.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [result[i], result[j]] = [result[j], result[i]]; }
   return result;
 }
-export function drawTeams(players: readonly DrawPlayer[], teamCount: number, seed: string, groupCount = 1): DrawTeam[] {
+export type DrawAssignment = { player: DrawPlayer; teamIndex: number };
+export type DrawTrace = { teams: DrawTeam[]; assignments: DrawAssignment[]; groupOrder: number[] };
+export function drawTeamsWithTrace(players: readonly DrawPlayer[], teamCount: number, seed: string, groupCount = 1): DrawTrace {
   if (!Number.isInteger(teamCount) || teamCount < 3 || teamCount > identities.length || players.length < teamCount) throw new Error("Escolha de 3 a 12 times, com pelo menos uma pessoa por time.");
   if (!groupOptions(teamCount).some(option => option.count === groupCount)) throw new Error("Essa divisão deixa um grupo com menos de 3 times ou impede um mata-mata sem folgas.");
   if (new Set(players.map(p => p.id)).size !== players.length) throw new Error("Há jogadores repetidos na lista.");
@@ -43,14 +45,19 @@ export function drawTeams(players: readonly DrawPlayer[], teamCount: number, see
   const goalkeepers = shuffle(ordered.filter(p => p.isGoalkeeper), random);
   const field = shuffle(ordered.filter(p => !p.isGoalkeeper), random);
   const teamOrder = shuffle(teams.map((_, i) => i), random);
-  goalkeepers.forEach((player, i) => teams[teamOrder[i % teamCount]].players.push(player));
+  const assignments: DrawAssignment[] = [];
+  goalkeepers.forEach((player, i) => { const teamIndex = teamOrder[i % teamCount]; teams[teamIndex].players.push(player); assignments.push({ player, teamIndex }); });
   // Cada próximo jogador vai para um dos menores times; a ordem sorteada desfaz empates.
   for (const player of field) {
     const minimum = Math.min(...teams.map(t => t.players.length));
     const options = teamOrder.filter(i => teams[i].players.length === minimum);
-    teams[options[Math.floor(random() * options.length)]].players.push(player);
+    const teamIndex = options[Math.floor(random() * options.length)];
+    teams[teamIndex].players.push(player); assignments.push({ player, teamIndex });
   }
   const groupOrder = shuffle(teams.map((_, i) => i), random);
   groupOrder.forEach((teamIndex, i) => { teams[teamIndex].group = String.fromCharCode(65 + (i % groupCount)); });
-  return teams;
+  return { teams, assignments, groupOrder };
+}
+export function drawTeams(players: readonly DrawPlayer[], teamCount: number, seed: string, groupCount = 1): DrawTeam[] {
+  return drawTeamsWithTrace(players, teamCount, seed, groupCount).teams;
 }

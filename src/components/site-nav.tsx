@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -24,7 +24,10 @@ function NavLink({ href, label, pathname, mobile, close }: { href: string; label
 }
 
 export function SiteNav({ admin }: { admin: boolean }) {
+  const [hasDraw, setHasDraw] = useState(false);
+  useEffect(() => { fetch("/api/draw-status").then(response => response.json()).then(data => setHasDraw(data.hasDraw === true)).catch(() => {}); }, []);
   const pathname = usePathname();
+  const links = hasDraw ? [publicLinks[0], { href: "/sorteio", label: "Sorteio" }, ...publicLinks.slice(1)] : publicLinks;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -33,7 +36,7 @@ export function SiteNav({ admin }: { admin: boolean }) {
 
   return <>
     <nav aria-label="Navegação principal" className="hidden min-w-0 flex-wrap justify-end gap-1 lg:flex">
-      {publicLinks.map(link => <NavLink key={link.href} {...link} pathname={pathname} />)}
+      {links.map(link => <NavLink key={link.href} {...link} pathname={pathname} />)}
       {admin && <span className="mx-2 self-center text-line" aria-hidden="true">|</span>}
       {admin && adminLinks.map(link => <NavLink key={link.href} {...link} pathname={pathname} />)}
     </nav>
@@ -41,7 +44,7 @@ export function SiteNav({ admin }: { admin: boolean }) {
     <dialog id="site-menu" ref={dialogRef} onCancel={() => setOpen(false)} onClose={() => setOpen(false)} aria-labelledby="site-menu-title" className="fixed inset-0 m-0 h-dvh max-h-dvh w-full max-w-none overflow-y-auto border-0 bg-ink p-0 text-white backdrop:bg-ink/90 lg:hidden">
       <div className="wrap pb-10 pt-4">
         <div className="mb-5 flex min-h-14 items-center justify-between gap-4 border-b border-line pb-4"><h2 id="site-menu-title" className="mb-0 text-2xl">Navegação</h2><button ref={closeRef} type="button" onClick={closeMenu} className="min-h-12 rounded-lg border border-line bg-raised px-4 font-semibold text-white">Fechar menu</button></div>
-        <nav aria-label="Páginas públicas" className="grid gap-1">{publicLinks.map(link => <NavLink key={link.href} {...link} pathname={pathname} mobile close={closeMenu} />)}</nav>
+        <nav aria-label="Páginas públicas" className="grid gap-1">{links.map(link => <NavLink key={link.href} {...link} pathname={pathname} mobile close={closeMenu} />)}</nav>
         {admin && <section className="mt-7 border-t border-line pt-5" aria-label="Administração"><h2 className="mb-3 text-lg text-eagle">Administração</h2><nav aria-label="Páginas da administração" className="grid gap-1">{adminLinks.map(link => <NavLink key={link.href} {...link} pathname={pathname} mobile close={closeMenu} />)}</nav></section>}
       </div>
     </dialog>

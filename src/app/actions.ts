@@ -66,19 +66,19 @@ export async function removePlayer(data: FormData) {
   await getDb().delete(players).where(and(eq(players.id, value(data, "id")), eq(players.tournamentId, tournament.id)));
   revalidatePath("/"); revalidatePath("/admin/jogadores"); redirect("/admin/jogadores?ok=Jogador%20removido");
 }
-export async function confirmDraw(data: FormData) {
+export async function startLiveDraw(data: FormData) {
   await requireAdmin();
   const count = Number(value(data, "count"));
   const groupCount = Number(value(data, "groupCount"));
-  const seed = value(data, "seed");
-  if (!/^[a-f0-9-]{36}$/.test(seed)) redirect(message("/admin/sorteio", "Prévia inválida. Gere uma nova prévia."));
+  const seed = randomUUID();
   try {
     await getDb().transaction(async tx => {
       const [tournament] = await tx.select().from(tournaments).where(eq(tournaments.id, TOURNAMENT_ID)).for("update");
       if (!tournament || !["inscricoes", "times_sorteados"].includes(tournament.status)) throw new Error("O sorteio não pode mais ser alterado.");
-      if (tournament.status === "times_sorteados" && value(data, "replace") !== "sim") throw new Error("Confirme que deseja apagar os times atuais.");
+      const existing = await tx.select({ id: teams.id }).from(teams).where(eq(teams.tournamentId, tournament.id)).limit(1);
+      if (existing.length && value(data, "replace") !== "sim") throw new Error("Confirme que deseja apagar os times atuais.");
       const roster = await tx.select().from(players).where(eq(players.tournamentId, tournament.id));
-      if (rosterSignature(roster) !== value(data, "rosterSignature")) throw new Error("A lista de jogadores mudou. Gere uma nova prévia antes de confirmar.");
+      if (rosterSignature(roster) !== value(data, "rosterSignature")) throw new Error("A lista de jogadores mudou. Confira os inscritos e tente novamente.");
       const result = drawTeams(roster, count, seed, groupCount);
       await tx.delete(teams).where(eq(teams.tournamentId, tournament.id));
       for (const team of result) {
@@ -88,9 +88,9 @@ export async function confirmDraw(data: FormData) {
       await tx.insert(draws).values({ tournamentId: tournament.id, seed, groupCount });
       await tx.update(tournaments).set({ status: "times_sorteados" }).where(eq(tournaments.id, tournament.id));
     });
-  } catch (e) { const known = e instanceof Error && ["O sorteio não pode mais ser alterado.", "Confirme que deseja apagar os times atuais.", "A lista de jogadores mudou. Gere uma nova prévia antes de confirmar."].includes(e.message); redirect(message("/admin/sorteio", known ? (e as Error).message : "Não foi possível sortear. Confira os jogadores e tente novamente.")); }
-  revalidatePath("/"); revalidatePath("/times"); gamePaths(); revalidatePath("/admin/sorteio");
-  redirect("/admin/sorteio?ok=Times%20sorteados");
+  } catch (e) { const known = e instanceof Error && ["O sorteio não pode mais ser alterado.", "Confirme que deseja apagar os times atuais.", "A lista de jogadores mudou. Confira os inscritos e tente novamente."].includes(e.message); redirect(message("/admin/sorteio", known ? (e as Error).message : "Não foi possível sortear. Confira os jogadores e tente novamente.")); }
+  revalidatePath("/"); revalidatePath("/times"); revalidatePath("/sorteio"); gamePaths(); revalidatePath("/admin/sorteio");
+  redirect("/sorteio");
 }
 export async function updateTeam(data: FormData) {
   await requireAdmin();
@@ -100,7 +100,7 @@ export async function updateTeam(data: FormData) {
   if (tournament.status !== "times_sorteados") redirect(message("/admin/sorteio", "Os times só podem ser editados antes do torneio começar."));
   try { await getDb().update(teams).set({ name, color }).where(and(eq(teams.id, value(data, "id")), eq(teams.tournamentId, tournament.id))); }
   catch (e) { redirect(message("/admin/sorteio", duplicate(e) ? "Já existe um time com esse nome. Escolha outro." : "Não foi possível salvar o time. Tente novamente.")); }
-  revalidatePath("/times"); gamePaths(); revalidatePath("/admin/sorteio"); redirect("/admin/sorteio?ok=Time%20atualizado");
+  revalidatePath("/times"); revalidatePath("/sorteio"); gamePaths(); revalidatePath("/admin/sorteio"); redirect("/admin/sorteio?ok=Time%20atualizado");
 }
 
 // Partidas: todas as mudanças passam pela sessão de admin e por uma transação.

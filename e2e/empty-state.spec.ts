@@ -11,12 +11,14 @@ test('todas as páginas públicas mostram o torneio vazio sem aviso de falha', a
   const [counts] = await sql<{ players: number; teams: number; matches: number }[]>`SELECT (SELECT count(*)::int FROM players) AS players, (SELECT count(*)::int FROM teams) AS teams, (SELECT count(*)::int FROM matches) AS matches`;
   expect(counts).toEqual({ players: 0, teams: 0, matches: 0 });
 
-  for (const route of ['/', '/jogos', '/times', '/artilharia', '/classificacao', '/premiacao']) {
+  for (const route of ['/', '/sorteio', '/jogos', '/times', '/artilharia', '/classificacao', '/premiacao']) {
     const response = await page.goto(route);
     expect(response?.status()).toBe(200);
     await expect(page.locator('main [role=alert]')).toHaveCount(0);
     await expect(page.locator('main')).not.toContainText('indisponível');
   }
+  await page.goto('/sorteio');
+  await expect(page.locator('main')).toContainText('Nenhum sorteio ainda');
   await page.goto('/classificacao');
   await expect(page.locator('main')).toContainText('A classificação dos grupos aparece depois do sorteio dos times.');
   await page.goto('/artilharia');

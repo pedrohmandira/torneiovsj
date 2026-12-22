@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import postgres from 'postgres';
+import { mkdir } from 'node:fs/promises';
 
 const tournamentId = '00000000-0000-4000-8000-000000000001';
 const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
@@ -11,6 +12,7 @@ test('do sorteio em dois grupos até o campeão, com números conferidos', async
   await sql`TRUNCATE players, teams CASCADE`;
   await sql`UPDATE tournaments SET status = 'inscricoes' WHERE id = ${tournamentId}`;
   for (let i = 0; i < 12; i++) await sql`INSERT INTO players (id, tournament_id, name, eligibility, is_goalkeeper, preferred_position) VALUES (${randomUUID()}, ${tournamentId}, ${`Pessoa ${String(i + 1).padStart(2, '0')}`}, 'morador', ${i < 6}, ${i < 6 ? 'goleiro' : 'linha'})`;
+  await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/admin/entrar');
   await page.locator('[name=password]').fill(process.env.ADMIN_PASSWORD!);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
@@ -20,10 +22,28 @@ test('do sorteio em dois grupos até o campeão, com números conferidos', async
   await page.locator('[name=count]').fill('6');
   await page.getByRole('button', { name: 'Escolher grupos' }).click();
   await page.locator('[name=groupCount]').selectOption('2');
-  await page.getByRole('button', { name: 'Ver prévia' }).click();
-  await expect(page.getByText('Prévia do sorteio')).toBeVisible();
-  await page.getByRole('button', { name: 'Confirmar sorteio' }).click();
-  await expect(page).toHaveURL(/ok=Times/);
+  await expect(page.getByText('Prévia do sorteio')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Iniciar sorteio ao vivo' }).click();
+  await expect(page).toHaveURL(/\/sorteio$/);
+  await expect(page.getByRole('heading', { name: 'Sorteio ao vivo' })).toBeVisible();
+  await mkdir('docs/sorteio-ao-vivo', { recursive: true });
+  await page.getByRole('button', { name: 'Iniciar', exact: true }).click();
+  await expect(page.locator('.draw-reveal strong')).toBeVisible({ timeout: 10000 });
+  await page.waitForTimeout(4200);
+  await page.screenshot({ path: 'docs/sorteio-ao-vivo/meio-1920x1080.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'docs/sorteio-ao-vivo/meio-390x844.png' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole('button', { name: 'Pular para o resultado' }).click();
+  await expect(page.getByRole('heading', { name: 'Grupos e elencos definidos' })).toBeVisible();
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.screenshot({ path: 'docs/sorteio-ao-vivo/final-1920x1080.png' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'docs/sorteio-ao-vivo/final-390x844.png' });
+  const animatedTeams = await page.locator('.draw-team').evaluateAll(cards => cards.map(card => ({ name: card.querySelector('h3')?.textContent, players: [...card.querySelectorAll('li')].map(li => li.firstChild?.textContent) })));
+  await page.goto('/times');
+  const publishedTeams = await page.locator('.team-card').evaluateAll(cards => cards.map(card => ({ name: card.querySelector('h2')?.textContent, players: [...card.querySelectorAll('li')].map(li => li.firstChild?.textContent) })));
+  expect(animatedTeams.map(team => ({ ...team, players: team.players.sort() })).sort((a, b) => a.name!.localeCompare(b.name!))).toEqual(publishedTeams.map(team => ({ ...team, players: team.players.sort() })).sort((a, b) => a.name!.localeCompare(b.name!)));
   const teamRows = await sql<{ id: string; name: string; group_name: string }[]>`SELECT id, name, group_name FROM teams WHERE tournament_id = ${tournamentId} ORDER BY group_name, name`;
   expect(teamRows.map(row => row.group_name)).toEqual(['A', 'A', 'A', 'B', 'B', 'B']);
   const [draw] = await sql<{ seed: string; group_count: number }[]>`SELECT seed, group_count FROM draws WHERE tournament_id = ${tournamentId} ORDER BY created_at DESC LIMIT 1`;
