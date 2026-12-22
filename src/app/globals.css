@@ -168,3 +168,26 @@
 .award-grid > section:not(:first-child) .text-gold { color:#805900; }
 .standings-table .team-name .team-dot { width:12px; height:12px; margin-right:.35rem; vertical-align:-1px; }
 @media(min-width:1440px) { main.wrap:has(> .draw-stage) { width:min(100% - 3rem,1720px); } }
+/* Tabela de campeonato: leitura compacta no desktop, pontos sempre visíveis no celular. */
+.table-scroll { max-width:850px; }
+.standings-table { width:100%; table-layout:fixed; }
+.standings-table th:not(:nth-child(2)) { width:55px; }
+.standings-table th:first-child { width:65px; }
+.standings-table .team-name { min-width:0; }
+.standings-table .strong-number { color:#164c9d; background:#e8eef8; font-size:1rem; }
+.draw-summary p { margin-bottom:.8rem; overflow-wrap:anywhere; }
+@media(max-width:750px) {
+  .home-link-grid a { min-width:0; padding-right:2rem; font-size:clamp(1.2rem,5vw,1.4rem); overflow-wrap:anywhere; }
+}
+@media(max-width:639px) {
+  .table-scroll { overflow-x:visible; }
+  .standings-table { min-width:0; }
+  .standings-table th,.standings-table td { padding:.7rem .25rem; font-size:.83rem; }
+  .standings-table th:first-child { width:43px; }
+  .standings-table th:nth-child(3) { width:31px; }
+  .standings-table th:nth-child(9) { width:38px; }
+  .standings-table th:nth-child(10) { width:36px; }
+  .standings-table th:nth-child(n+4):nth-child(-n+8),.standings-table td:nth-child(n+4):nth-child(-n+8) { display:none; }
+  .standings-table .team-name { white-space:normal; overflow-wrap:anywhere; font-size:.88rem; }
+  .standings-table .strong-number { font-size:1rem; }
+}

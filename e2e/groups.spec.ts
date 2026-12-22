@@ -94,6 +94,10 @@ test('do sorteio em dois grupos até o campeão, com números conferidos', async
   await expect(page.getByRole('heading', { name: 'Grupo B' })).toBeVisible();
   for (const group of ['A', 'B']) {
     const rows = page.getByRole('region', { name: `Classificação do grupo ${group}` }).locator('tbody tr');
+    const columns = page.getByRole('region', { name: `Classificação do grupo ${group}` }).locator('thead th');
+    await expect(columns.nth(8)).toBeVisible();
+    await expect(columns.nth(9)).toBeVisible();
+    await expect(columns.nth(3)).toBeHidden();
     await expect(rows).toHaveCount(3);
     const actual = await rows.evaluateAll(items => items.map(row => [...row.querySelectorAll('td')].map(cell => cell.textContent?.trim())));
     const ranked = teamRows.filter(team => team.group_name === group);
@@ -158,6 +162,8 @@ test('12 times em quatro grupos não antecipam o mata-mata', async ({ page }) =>
     await expect(section.locator('.match-card').first()).not.toContainText(`Grupo ${name}`);
   }
   await expect(page.locator('.match-card')).toHaveCount(12);
+  await expect(page.locator('.match-score').first()).toHaveText('×');
+  await expect(page.locator('.match-score').first()).toHaveAttribute('aria-label', 'Partida agendada, sem placar');
   for (const heading of ['Quartas de final', 'Semifinal', 'Final']) await expect(page.getByRole('heading', { name: heading, exact: true })).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Ir para um grupo' }).getByRole('link', { name: 'Grupo D' }).click();
   await expect(page.locator('#grupo-D')).toBeInViewport();
