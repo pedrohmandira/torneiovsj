@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import postgres from "postgres";
 import { drawTeamsWithTrace } from "../src/lib/draw";
 const url = process.env.DATABASE_URL;
-if (!url || !/^postgresql?:\/\/[^/]+\/torneio_vsj_redesign_[a-z0-9]+$/.test(url)) throw new Error("Use um banco local torneio_vsj_redesign_*");
+if (!url || !/^postgresql?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/torneio_vsj_redesign_[a-z0-9]+$/.test(url)) throw new Error("Use um banco local torneio_vsj_redesign_*");
 const db = postgres(url);
 const tournament = "00000000-0000-4000-8000-000000000001";
 const first = ["Lucas", "Rafael", "Bruno", "Caio", "Diego", "André", "Matheus", "Felipe", "Thiago", "Vinícius", "João", "Pedro", "Gabriel", "Henrique", "Gustavo", "Marcos", "Eduardo", "Renato", "Daniel", "Igor", "Samuel", "Leandro", "César", "Rodrigo", "Paulo", "Davi", "Nicolas", "Arthur", "Vitor", "Fábio", "Alex", "Wesley", "Murilo", "Adriano", "Elias", "Jorge", "Murilo", "Hugo", "Alan", "Léo"];
