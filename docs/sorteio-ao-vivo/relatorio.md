@@ -9,3 +9,7 @@ A página informa número sequencial, horário em São Paulo e seed; oferece rep
 Capturas Playwright: `meio-1920x1080.png`, `meio-390x844.png`, `final-1920x1080.png` e `final-390x844.png` nesta pasta.
 
 Verificação local: `pnpm lint` sem avisos; `pnpm test` com 39 testes aprovados; `pnpm build` aprovado; `pnpm test:e2e` com 11 testes aprovados em banco PostgreSQL local descartável; repetição específica de `groups.spec.ts` com 2 testes aprovados após o ajuste visual. As quatro imagens têm exatamente os tamanhos indicados no nome.
+
+## Revisão da animação
+
+O chip voador é removido imediatamente ao pausar, pular ou recomeçar, e também na limpeza de cada etapa; a conclusão natural não deixa elementos sobre os cards. O voo começa após a aparição do nome, na borda inferior do painel, sem cobrir o destaque. O rótulo público agora é “Código do sorteio (semente)” em `/sorteio` e `/times`. As quatro capturas foram regeneradas; o E2E do sorteio conferiu o trajeto e a ausência de chips após pausa, pulo e término natural (2 testes aprovados). `pnpm lint`, `pnpm test` (39 testes) e `pnpm build` passaram.
