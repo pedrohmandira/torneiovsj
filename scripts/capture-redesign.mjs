@@ -8,11 +8,11 @@ if (!base?.startsWith('http://localhost:') || !/^postgresql?:\/\/(?:localhost|12
 const db = postgres(database);
 const [{id:gameId}] = await db`SELECT id FROM matches ORDER BY "order" LIMIT 1`;
 await db.end();
-await mkdir('docs/redesign', {recursive:true});
+await mkdir('docs/redesign-sofascore', {recursive:true});
 const browser = await chromium.launch({headless:true});
 const page = await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1});
 const routes = [
-  ['inicio','/'],['sorteio','/sorteio'],['times','/times'],['jogos','/jogos'],
+  ['inicio','/'],['sorteio','/sorteio'],['times','/times'],['jogos','/jogos'],['jogo','/jogos/'+gameId],
   ['classificacao','/classificacao'],['artilharia','/artilharia'],['premiacao','/premiacao'],
   ['admin-entrar','/admin/entrar']
 ];
@@ -20,7 +20,7 @@ const style='nextjs-portal { display:none !important; }';
 const capture = async (name,path,width,height) => {
   await page.setViewportSize({width,height});
   await page.goto(base+path,{waitUntil:'networkidle'});
-  await page.screenshot({path:`docs/redesign/${name}-${width}x${height}.png`,fullPage:true,style});
+  await page.screenshot({path:`docs/redesign-sofascore/${name}-${width}x${height}.png`,fullPage:true,style});
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
   if (overflow) throw new Error(`Rolagem horizontal em ${path} ${width}px`);
   console.log(`${name} ${width}x${height}`);
@@ -40,8 +40,12 @@ try {
   await page.getByRole('button',{name:'Iniciar',exact:true}).click();
   await page.waitForFunction(() => Number(document.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')) >= 20,null,{timeout:30000});
   await page.waitForTimeout(500);
-  await page.screenshot({path:'docs/redesign/sorteio-meio-1920x1080.png',style});
+  await page.screenshot({path:'docs/redesign-sofascore/sorteio-meio-1920x1080.png',style});
   await page.getByRole('button',{name:'Pular para o resultado'}).click();
-  await page.screenshot({path:'docs/redesign/sorteio-final-1920x1080.png',style});
+  await page.screenshot({path:'docs/redesign-sofascore/sorteio-final-1920x1080.png',style});
   console.log('sorteio meio/final 1920x1080');
+  await page.goto(base+'/admin/sorteio/teste?count=8&groupCount=2&seed=captura-teste',{waitUntil:'networkidle'});
+  await page.getByRole('button',{name:'Pular para o resultado'}).click();
+  await page.screenshot({path:'docs/redesign-sofascore/sorteio-teste-1920x1080.png',style});
+  console.log('sorteio teste 1920x1080');
 } finally { await browser.close(); }

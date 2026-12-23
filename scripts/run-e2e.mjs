@@ -123,7 +123,15 @@ try {
       console.log(`Dropped disposable database ${dbName}`);
     }
   } catch (error) { failed = true; console.error(error); }
-  if (appDir) await rm(appDir, { recursive: true, force: true });
+  if (appDir) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      try { await rm(appDir, { recursive: true, force: true }); break; }
+      catch (error) {
+        if (attempt === 4) throw error;
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+    }
+  }
   if (admin) await admin.end();
 }
 if (failed) process.exitCode = 1;

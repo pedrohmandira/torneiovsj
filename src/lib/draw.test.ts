@@ -34,3 +34,10 @@ test("33 jogadores sem goleiro em 8 times e 2 grupos mantêm a ordem publicada",
   assert.deepEqual(rebuilt, trace.teams.map(team => team.players.map(player => player.id)));
   assert.deepEqual(trace.teams.map(team => team.group).sort(), ["A", "A", "A", "A", "B", "B", "B", "B"]);
 });
+
+test("12 times recebem nomes sequenciais e cores únicas", () => {
+  const roster = Array.from({ length: 36 }, (_, i) => ({ id: `p-${i}`, name: `Jogador ${i}`, isGoalkeeper: false }));
+  const result = drawTeams(roster, 12, "cores-distintas", 4);
+  assert.deepEqual(result.map(team => team.name), Array.from({ length: 12 }, (_, i) => `Time ${i + 1}`));
+  assert.equal(new Set(result.map(team => team.color)).size, 12);
+});

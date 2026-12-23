@@ -50,3 +50,21 @@
 @media(max-width:900px) { .draw-team-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .draw-stage { padding:.7rem; } .draw-feature { grid-template-columns:1fr; } .draw-pot,.draw-reveal { min-height:85px; } .draw-team-grid { gap:.4rem; } .draw-team { padding:.45rem; } .draw-team-head { align-items:start; flex-wrap:wrap; } .draw-team-head strong { width:100%; } .draw-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .draw-controls button { padding:.4rem .3rem; font-size:.77rem; } .draw-team li { font-size:.77rem; } }
 @media(prefers-reduced-motion:reduce) { .draw-reveal { animation:none; } .draw-progress span { transition:none; } }
+/* Broadcast surface in the same type system */
+.draw-stage { border-radius:10px; background:#141b27; font-family:var(--font-body-face),Arial,sans-serif; }
+.draw-heading { border-bottom:1px solid #3b4658; }
+.draw-heading h1 { font-size:clamp(22px,3vw,30px); font-family:inherit; font-weight:700; }
+.draw-heading .eyebrow { display:none; }
+.draw-counter strong { font-family:inherit; font-size:18px; font-weight:700; }
+.draw-controls button,.draw-end-links a { border-radius:7px; font-size:12px; }
+.draw-pot { background:#1e2938; border-color:#3c4a5d; }
+.draw-spin { font-family:inherit; font-size:clamp(20px,3vw,34px); font-weight:600; text-transform:none; }
+.draw-reveal { border-left:3px solid #1b5fc9; border-radius:8px; }
+.draw-reveal strong { font-family:inherit; font-size:clamp(28px,4vw,46px); font-weight:700; line-height:1.1; text-transform:none; }
+.draw-team { border:1px solid #e2e6eb; border-radius:8px; background:#fff; }
+.draw-team-head h3 { font-size:14px; font-weight:600; }
+.draw-team-head strong { font-family:inherit; font-size:12px; }
+.draw-finale { border-left:0; border-radius:8px; }
+.draw-finale h2 { font-size:clamp(22px,3vw,30px); }
+.draw-finale .eyebrow { display:none; }
+.draw-flight { font-family:inherit; font-weight:600; text-transform:none; }

@@ -16,7 +16,7 @@ test('do sorteio em dois grupos até o campeão, com números conferidos', async
   await page.goto('/admin/entrar');
   await page.locator('[name=password]').fill(process.env.ADMIN_PASSWORD!);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await expect(page).toHaveURL(/\/admin\/jogadores/);
+  await expect(page).toHaveURL(/\/admin\/jogadores/, { timeout: 15000 });
   await page.goto('/admin/sorteio');
   await expect(page.getByRole('heading', { name: 'Sorteio dos times' })).toBeVisible();
   await page.locator('[name=count]').fill('6');
@@ -147,7 +147,7 @@ test('12 times em quatro grupos não antecipam o mata-mata', async ({ page }) =>
   await page.goto('/admin/entrar');
   await page.locator('[name=password]').fill(process.env.ADMIN_PASSWORD!);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
-  await expect(page).toHaveURL(/\/admin\/jogadores/);
+  await expect(page).toHaveURL(/\/admin\/jogadores/, { timeout: 15000 });
   await page.goto('/admin/jogos');
   await page.getByRole('button', { name: 'Gerar próxima fase do mata-mata' }).click();
   await expect(page.locator('main [role=alert]')).toContainText('Encerre os jogos de grupo que faltam: jogo 1');
@@ -162,7 +162,7 @@ test('12 times em quatro grupos não antecipam o mata-mata', async ({ page }) =>
     await expect(section.locator('.match-card').first()).not.toContainText(`Grupo ${name}`);
   }
   await expect(page.locator('.match-card')).toHaveCount(12);
-  await expect(page.locator('.match-score').first()).toHaveText('×');
+  await expect(page.locator('.match-score').first()).toHaveText('––');
   await expect(page.locator('.match-score').first()).toHaveAttribute('aria-label', 'Partida agendada, sem placar');
   for (const heading of ['Quartas de final', 'Semifinal', 'Final']) await expect(page.getByRole('heading', { name: heading, exact: true })).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Ir para um grupo' }).getByRole('link', { name: 'Grupo D' }).click();

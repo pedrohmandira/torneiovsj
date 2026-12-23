@@ -71,6 +71,13 @@ export async function startLiveDraw(data: FormData) {
   const count = Number(value(data, "count"));
   const groupCount = Number(value(data, "groupCount"));
   const seed = randomUUID();
+  if (value(data, "testDraw") === "sim") {
+    const roster = await getDb().select().from(players).where(eq(players.tournamentId, TOURNAMENT_ID));
+    if (rosterSignature(roster) !== value(data, "rosterSignature")) redirect(message("/admin/sorteio", "A lista de jogadores mudou. Confira os inscritos e tente novamente."));
+    try { drawTeams(roster, count, seed, groupCount); }
+    catch { redirect(message("/admin/sorteio", "Confira a quantidade de times e os grupos.")); }
+    redirect(`/admin/sorteio/teste?count=${count}&groupCount=${groupCount}&seed=${encodeURIComponent(seed)}`);
+  }
   try {
     await getDb().transaction(async tx => {
       const [tournament] = await tx.select().from(tournaments).where(eq(tournaments.id, TOURNAMENT_ID)).for("update");

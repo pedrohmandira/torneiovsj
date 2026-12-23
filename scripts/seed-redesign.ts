@@ -10,15 +10,13 @@ const first = ["Lucas", "Rafael", "Bruno", "Caio", "Diego", "André", "Matheus",
 const last = ["Silva", "Santos", "Oliveira", "Costa", "Pereira", "Almeida", "Souza", "Ferreira", "Lima", "Rocha"];
 const roster = first.map((name,i) => ({ id:randomUUID(), name:`${name} ${last[Math.floor(i/4)]}`, isGoalkeeper:i<8 }));
 const trace = drawTeamsWithTrace(roster,8,"redesign-vila-sao-joao-2026",2);
-const names = ["Estrela Azul", "Vila Nova", "Raça FC", "Bola de Ouro", "União da Praça", "Falcões", "Canarinho", "Atlético da Rua"];
-const colors = ["#1B5FC9", "#E0241F", "#2B794B", "#C28B12", "#6B4C9A", "#384C59", "#E88032", "#7C3030"];
 async function main() { try {
   await db`TRUNCATE players, teams, draws CASCADE`;
   for (const p of roster) await db`INSERT INTO players (id,tournament_id,name,eligibility,is_goalkeeper) VALUES (${p.id},${tournament},${p.name},'morador',${p.isGoalkeeper})`;
   const ids = trace.teams.map(() => randomUUID());
   for (let i=0;i<8;i++) {
     const t=trace.teams[i];
-    await db`INSERT INTO teams (id,tournament_id,name,color,group_name) VALUES (${ids[i]},${tournament},${names[i]},${colors[i]},${t.group})`;
+    await db`INSERT INTO teams (id,tournament_id,name,color,group_name) VALUES (${ids[i]},${tournament},${t.name},${t.color},${t.group})`;
     for (const p of t.players) await db`INSERT INTO team_players (team_id,player_id) VALUES (${ids[i]},${p.id})`;
   }
   await db`INSERT INTO draws (tournament_id,seed,group_count) VALUES (${tournament},'redesign-vila-sao-joao-2026',2)`;

@@ -12,10 +12,10 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
 export function TableFrame({ children, label }: { children: ReactNode; label: string }) { return <div className="table-scroll" role="region" aria-label={label} tabIndex={0}>{children}</div>; }
 
 export function SiteHeader({ admin = false }: { admin?: boolean }) {
-  return <header className="site-header"><div className="wrap header-inner"><Link className="brand" href="/"><Image src="/marca/escudo.png" width={56} height={56} alt="" className="brand-crest" /><span className="brand-name">VILA SÃO JOÃO<span className="brand-caption">Torneio de Futebol Society · 27/12/2026</span></span></Link><SiteNav admin={admin} /></div></header>;
+  return <header className="site-header"><div className="wrap header-inner"><Link className="brand" href="/"><Image src="/marca/escudo.png" width={36} height={36} alt="" className="brand-crest" /><span className="brand-name">Vila São João<span className="brand-caption">27 de dezembro de 2026</span></span></Link>{admin && <span className="admin-badge">Admin</span>}</div><div className="tabs-shell"><div className="wrap"><SiteNav admin={admin} /></div></div></header>;
 }
 export function Notice({ children, type = "info" }: { children: ReactNode; type?: "info" | "error" | "success" }) { return <div className={`notice notice-${type}`} role={type === "error" ? "alert" : "status"}>{children}</div>; }
-export function PageTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) { return <div className="page-title"><p className="page-kicker">{eyebrow}</p><h1>{title}</h1>{children && <p className="page-description">{children}</p>}</div>; }
+export function PageTitle({ title, children }: { eyebrow: string; title: string; children?: ReactNode }) { return <div className="page-title"><h1>{title}</h1>{children && <p className="page-description">{children}</p>}</div>; }
 // ai-design-check-ignore-next-line use-shared-components -- This is the shared input component itself.
 export function Input({ className = "", ...props }: ComponentProps<"input">) { return <input className={`field-input ${props.type === "radio" || props.type === "checkbox" ? "field-check" : ""} ${className}`} {...props} />; }
 // ai-design-check-ignore-next-line use-shared-components -- This is the shared select component itself.

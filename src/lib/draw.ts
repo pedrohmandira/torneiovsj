@@ -5,11 +5,10 @@ export function rosterSignature(players: readonly DrawPlayer[]) {
   return [...players].sort((a, b) => a.id.localeCompare(b.id)).map(p => `${p.id}:${p.name}:${p.isGoalkeeper ? 1 : 0}`).join("|");
 }
 const identities = [
-  ["Time Azul", "#1B5FC9"], ["Time Vermelho", "#E0241F"], ["Time Amarelo", "#F5C518"],
-  ["Time Branco", "#FFFFFF"], ["Time Cinza", "#8C9196"], ["Time Preto", "#0D0D0D"],
-  ["Time Azul 2", "#1B5FC9"], ["Time Vermelho 2", "#E0241F"],
-  ["Time Amarelo 2", "#F5C518"], ["Time Branco 2", "#FFFFFF"],
-  ["Time Cinza 2", "#8C9196"], ["Time Preto 2", "#0D0D0D"],
+  ["Time 1", "#1B5FC9"], ["Time 2", "#D93535"], ["Time 3", "#E8B923"],
+  ["Time 4", "#27834D"], ["Time 5", "#E87924"], ["Time 6", "#7548A8"],
+  ["Time 7", "#20242B"], ["Time 8", "#F1F3F5"], ["Time 9", "#D64287"],
+  ["Time 10", "#00A4BC"], ["Time 11", "#79513B"], ["Time 12", "#7F203D"],
 ] as const;
 
 export function groupOptions(teamCount: number) {
