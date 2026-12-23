@@ -1,14 +1,14 @@
 import { Button } from "@/components/ui";
-import { Input } from "@/components/ui";
 import { amount } from "@/lib/format";
 import { asc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { players } from "@/db/schema";
-import { logoutAdmin, removePlayer, updatePlayer } from "@/app/actions";
+import { logoutAdmin } from "@/app/actions";
 import { requireAdmin } from "@/lib/auth";
 import { getTournament } from "@/lib/tournament";
-import { Notice, PageTitle, PlayerFields, SiteHeader } from "@/components/ui";
+import { Notice, PageTitle, SiteHeader } from "@/components/ui";
 import { AddPlayerForm } from "./add-player-form";
+import { PlayerList } from "./player-list";
 export const dynamic = "force-dynamic";
 export default async function AdminPlayers({ searchParams }: { searchParams: Promise<{ erro?: string; ok?: string; added?: string }> }) {
   await requireAdmin();
@@ -16,5 +16,5 @@ export default async function AdminPlayers({ searchParams }: { searchParams: Pro
   let roster: (typeof players.$inferSelect)[] = []; let status = ""; let unavailable = false;
   try { const tournament = await getTournament(); status = tournament.status; roster = await getDb().select().from(players).where(eq(players.tournamentId, tournament.id)).orderBy(asc(players.name)); } catch { unavailable = true; }
   const open = status === "inscricoes";
-  return <><SiteHeader admin /><main className="wrap"><PageTitle eyebrow="Administração" title="Jogadores">{amount(roster.length, "inscrito", "inscritos")} · {amount(roster.filter(p => p.isGoalkeeper).length, "goleiro", "goleiros")}</PageTitle>{erro && <Notice type="error">{erro}</Notice>}{ok && <Notice type="success">{ok}</Notice>}{unavailable ? <Notice type="error">Não foi possível carregar os jogadores. Confira a conexão com o banco.</Notice> : <><section className="section"><h2>Adicionar jogador</h2>{open ? <AddPlayerForm added={added} /> : <Notice>O cadastro de jogadores está fechado. A lista não pode ser alterada agora.</Notice>}</section><section className="section"><div className="section-head"><h2>Lista de jogadores</h2><span className="count">{roster.length}</span></div>{roster.length === 0 ? <p>Nenhum jogador cadastrado ainda. Você pode adicionar alguém acima.</p> : <div className="stack">{roster.map(player => <details className="card admin-player" key={player.id}><summary>{player.name}<small>{player.isGoalkeeper ? "Goleiro" : "Jogador de linha"} · toque para {open ? "editar" : "ver"}</small></summary>{open ? <><form action={updatePlayer}><Input type="hidden" name="id" value={player.id} /><PlayerFields player={player} /><Button className="button" type="submit">Salvar alterações</Button></form><hr className="divider" /><form action={removePlayer}><Input type="hidden" name="id" value={player.id} /><Button className="button button-danger" type="submit">Remover da lista</Button></form></> : <p className="muted">{player.isGoalkeeper ? "Goleiro" : "Jogador de linha"}</p>}</details>)}</div>}</section></>}<section className="section"><form action={logoutAdmin}><Button className="button button-secondary" type="submit">Sair da administração</Button></form></section></main></>;
+  return <><SiteHeader admin /><main className="wrap"><PageTitle eyebrow="Administração" title="Jogadores">{amount(roster.length, "inscrito", "inscritos")} · {amount(roster.filter(p => p.isGoalkeeper).length, "goleiro", "goleiros")}</PageTitle>{erro && <Notice type="error">{erro}</Notice>}{ok && <Notice type="success">{ok}</Notice>}{unavailable ? <Notice type="error">Não foi possível carregar os jogadores. Confira a conexão com o banco.</Notice> : <><section className="section"><h2>Adicionar jogador</h2>{open ? <AddPlayerForm added={added} /> : <Notice>O cadastro de jogadores está fechado. A lista não pode ser alterada agora.</Notice>}</section><section className="section"><div className="section-head"><h2>Lista de jogadores</h2><span className="count">{roster.length}</span></div>{roster.length === 0 ? <p>Nenhum jogador cadastrado ainda. Você pode adicionar alguém acima.</p> : <PlayerList roster={roster} editable={open} />}</section></>}<section className="section"><form action={logoutAdmin}><Button className="button button-secondary" type="submit">Sair da administração</Button></form></section></main></>;
 }

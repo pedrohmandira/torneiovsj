@@ -19,8 +19,7 @@ test('do sorteio em dois grupos até o campeão, com números conferidos', async
   await expect(page).toHaveURL(/\/admin\/jogadores/, { timeout: 15000 });
   await page.goto('/admin/sorteio');
   await expect(page.getByRole('heading', { name: 'Sorteio dos times' })).toBeVisible();
-  await page.locator('[name=count]').fill('6');
-  await page.getByRole('button', { name: 'Escolher grupos' }).click();
+  await page.locator('[name=count]').selectOption('6');
   await page.locator('[name=groupCount]').selectOption('2');
   await expect(page.getByText('Prévia do sorteio')).toHaveCount(0);
   await page.getByRole('button', { name: 'Iniciar sorteio ao vivo' }).click();

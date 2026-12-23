@@ -80,7 +80,7 @@ test('somente admin cadastra, nome duplicado é recusado e a inscrição públic
   const [saved] = await sql`SELECT nickname, phone, eligibility, is_goalkeeper FROM players WHERE name = 'Maria da Silva'`;
   expect(saved).toEqual({ nickname: null, phone: null, eligibility: null, is_goalkeeper: false });
   await expect(page.locator('.admin-player')).toContainText(['Maria da Silva']);
-  await page.locator('.admin-player').first().locator('summary').click();
+  await page.getByRole('button', { name: 'Editar Maria da Silva' }).click();
   const editForm = page.locator('.admin-player form').first();
   await expect(editForm.locator('input:not([type=hidden])')).toHaveCount(2);
   await expect(editForm.locator('[name=name]')).toHaveValue('Maria da Silva');

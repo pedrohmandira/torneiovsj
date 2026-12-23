@@ -7,7 +7,6 @@ const database = process.env.DATABASE_URL;
 if (!base?.startsWith('http://localhost:') || !/^postgresql?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?\/torneio_vsj_redesign_[a-z0-9]+$/.test(database ?? '')) throw new Error('Use servidor e banco locais de redesign');
 const db = postgres(database);
 const [{id:gameId}] = await db`SELECT id FROM matches ORDER BY "order" LIMIT 1`;
-await db.end();
 await mkdir('docs/redesign-sofascore', {recursive:true});
 const browser = await chromium.launch({headless:true});
 const page = await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1});
@@ -48,4 +47,16 @@ try {
   await page.getByRole('button',{name:'Pular para o resultado'}).click();
   await page.screenshot({path:'docs/redesign-sofascore/sorteio-teste-1920x1080.png',style});
   console.log('sorteio teste 1920x1080');
-} finally { await browser.close(); }
+  await db`UPDATE tournaments SET status='times_sorteados' WHERE id='00000000-0000-4000-8000-000000000001'`;
+  for (const [w,h] of [[1440,900],[390,844]]) await capture('admin-sorteio-editavel','/admin/sorteio',w,h);
+  await db`TRUNCATE teams, draws CASCADE`;
+  await db`UPDATE tournaments SET status='inscricoes' WHERE id='00000000-0000-4000-8000-000000000001'`;
+  for (const [w,h] of [[1440,900],[390,844]]) {
+    await capture('admin-sorteio-antes','/admin/sorteio',w,h);
+    await capture('admin-jogadores-aberto','/admin/jogadores',w,h);
+  }
+  await page.goto(base+'/admin/jogadores',{waitUntil:'networkidle'});
+  await page.getByRole('button',{name:/^Editar /}).first().click();
+  await page.screenshot({path:'docs/redesign-sofascore/admin-jogadores-edicao-390x844.png',fullPage:true,style});
+  console.log('admin aberto, pré-sorteio e edição');
+} finally { await browser.close(); await db.end(); }

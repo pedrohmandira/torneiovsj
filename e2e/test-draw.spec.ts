@@ -12,10 +12,13 @@ test('sorteio de teste não grava; oficial continua funcionando', async ({ page 
   await page.locator('[name=password]').fill(process.env.ADMIN_PASSWORD!);
   await page.getByRole('button', {name:'Entrar', exact:true}).click();
   await expect(page).toHaveURL(/\/admin\/jogadores/, {timeout:15000});
-  await page.goto('/admin/sorteio?count=6');
+  await page.goto('/admin/sorteio');
+  await expect(page.locator('[name=count]')).toHaveValue('8');
+  await expect(page.locator('[name=groupCount] option')).toHaveCount(2);
+  await page.locator('[name=count]').selectOption('6');
   await page.locator('[name=groupCount]').selectOption('2');
   await page.getByRole('checkbox', {name:'Sorteio de teste (não salva nada)'}).check();
-  await page.getByRole('button', {name:'Iniciar sorteio ao vivo'}).click();
+  await page.getByRole('button', {name:'Iniciar sorteio de teste'}).click();
   await expect(page).toHaveURL(/\/admin\/sorteio\/teste\?/);
   await expect(page.getByText('SORTEIO DE TESTE — NÃO FOI SALVO')).toBeVisible();
   await page.getByRole('button', {name:'Pular para o resultado'}).click();
@@ -31,8 +34,9 @@ test('sorteio de teste não grava; oficial continua funcionando', async ({ page 
   [counts] = await sql`SELECT (SELECT count(*)::int FROM teams) AS teams, (SELECT count(*)::int FROM draws) AS draws, (SELECT status FROM tournaments WHERE id=${tournamentId}) AS status`;
   expect(counts).toEqual({teams:6,draws:1,status:'times_sorteados'});
   await page.goto('/admin/sorteio?count=6');
+  await expect(page.locator('.team-admin-row').getByRole('button', {name:'Salvar'})).toHaveCount(6);
   await page.getByRole('checkbox', {name:'Sorteio de teste (não salva nada)'}).check();
-  await page.getByRole('button', {name:'Iniciar sorteio ao vivo'}).click();
+  await page.getByRole('button', {name:'Iniciar sorteio de teste'}).click();
   await expect(page).toHaveURL(/\/admin\/sorteio\/teste\?/);
   [counts] = await sql`SELECT (SELECT count(*)::int FROM teams) AS teams, (SELECT count(*)::int FROM draws) AS draws, (SELECT status FROM tournaments WHERE id=${tournamentId}) AS status`;
   expect(counts).toEqual({teams:6,draws:1,status:'times_sorteados'});
